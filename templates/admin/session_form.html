@@ -13,9 +13,9 @@
       <div class="field {{ 'has-err' if errors.name }}" style="flex:3;min-width:220px"><label class="lbl" for="name">Session name</label>
         <input id="name" type="text" name="name" value="{{ form.name }}" placeholder="e.g. Digital Skills Workshop 2026" required>
         {% if errors.name %}<div class="err">{{ errors.name }}</div>{% endif %}</div>
-      <div class="field" style="flex:2;min-width:200px"><label class="lbl" for="client">Client name <span class="faint">(optional)</span></label>
-        <input id="client" type="text" name="client_name" value="{{ form.client_name or '' }}" placeholder="e.g. Petronas">
-        <div class="hint">Shown on the session card and searchable.</div></div>
+      <div class="field {{ 'has-err' if errors.client_name }}" style="flex:2;min-width:200px"><label class="lbl" for="client">Client name</label>
+        <input id="client" type="text" name="client_name" value="{{ form.client_name or '' }}" placeholder="e.g. Petronas" maxlength="120" required>
+        {% if errors.client_name %}<div class="err">{{ errors.client_name }}</div>{% else %}<div class="hint">Shown on the session card and searchable.</div>{% endif %}</div>
     </div>
     <div class="row" style="align-items:flex-start;gap:16px">
       <div class="field" style="flex:1;min-width:200px"><label class="lbl" for="date">Date</label>

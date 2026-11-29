@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS events (
     done_show_download INTEGER NOT NULL DEFAULT 1,
     done_show_view  INTEGER NOT NULL DEFAULT 1,
     design_updated_at TEXT,                            -- certificates made before this are re-made when re-sent
-    client_name     TEXT,                              -- organisation the session was run for (optional)
+    client_name     TEXT,                              -- organisation the session was run for (required in the form; older sessions may be empty)
     qr_layout       TEXT NOT NULL DEFAULT 'portrait',  -- QR poster: portrait | landscape
     created_at      TEXT NOT NULL
 );

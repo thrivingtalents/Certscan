@@ -528,6 +528,8 @@ def create_app(overrides=None):
             form["email_body"] = (request.form.get("email_body") or mailer.DEFAULT_BODY).replace("\r\n", "\n")[:5000]
             if not form["name"]:
                 errors["name"] = "Give the session a name."
+            if not form["client_name"]:
+                errors["client_name"] = "Enter the client name."
             if not form["slug"]:
                 form["slug"] = unique_slug(db, slugify(form["name"]), ev["id"] if ev else None)
             elif not SLUG_RE.match(form["slug"]):

@@ -64,7 +64,7 @@ def test_full_flow():
         t = csrf(admin, "/admin/sessions/new")
         png = (ROOT / "samples" / "sample-template.png").read_bytes()
         r = admin.post("/admin/sessions/new", data={
-            "csrf_token": t, "name": "Digital Skills Workshop 2026", "event_date": "27 September 2026",
+            "csrf_token": t, "name": "Digital Skills Workshop 2026", "client_name": "Acme", "event_date": "27 September 2026",
             "slug": "", "status": "open", "email_subject": "Your certificate — {session}",
             "email_body": mailer.DEFAULT_BODY, "template": (io.BytesIO(png), "cert.png")},
             content_type="multipart/form-data")
@@ -177,7 +177,7 @@ def test_full_flow():
         c.save()
         t = csrf(admin, "/admin/sessions/new")
         r = admin.post("/admin/sessions/new", data={
-            "csrf_token": t, "name": "Leadership Talk", "event_date": "3 Oct 2026", "slug": "leadership-talk",
+            "csrf_token": t, "name": "Leadership Talk", "client_name": "Acme", "event_date": "3 Oct 2026", "slug": "leadership-talk",
             "access_code": "HALL-A", "status": "open", "email_subject": "", "email_body": "",
             "template": (io.BytesIO(buf.getvalue()), "design.pdf")}, content_type="multipart/form-data")
         assert r.status_code == 302
@@ -293,7 +293,7 @@ def logged_in_with_session(app, name="Bulk Workshop"):
     t = csrf(admin, "/admin/sessions/new")
     png = (ROOT / "samples" / "sample-template.png").read_bytes()
     r = admin.post("/admin/sessions/new", data={
-        "csrf_token": t, "name": name, "event_date": "1 Nov 2026", "slug": "", "status": "open",
+        "csrf_token": t, "name": name, "client_name": "Acme", "event_date": "1 Nov 2026", "slug": "", "status": "open",
         "email_subject": "", "email_body": "", "template": (io.BytesIO(png), "cert.png")},
         content_type="multipart/form-data")
     return admin, int(re.search(r"/sessions/(\d+)/", r.headers["Location"]).group(1))
@@ -418,7 +418,7 @@ def test_thank_you_page():
         admin, ev_id = logged_in_with_session(app, "Leadership Talk")
         edit = f"/admin/sessions/{ev_id}/edit"
         t = csrf(admin, edit)
-        form = {"csrf_token": t, "name": "Leadership Talk", "event_date": "1 Nov 2026", "slug": "leadership-talk",
+        form = {"csrf_token": t, "name": "Leadership Talk", "client_name": "Acme", "event_date": "1 Nov 2026", "slug": "leadership-talk",
                 "status": "open", "email_subject": "", "email_body": "",
                 "done_heading": "Terima kasih!", "done_title": "Well done, {first_name}",
                 "done_message": "See you at {session}.\nBring a friend.", "done_show_view": "1",
@@ -665,6 +665,10 @@ def test_client_search_qr_and_email_extras():
         page = admin.get(f"/admin/sessions/{ev_id}/edit").get_data(as_text=True)
         assert "Start from a sample" in page and "Session link" in page and "Registration" not in page
         png = (ROOT / "samples" / "sample-template.png").read_bytes()
+        r = admin.post(f"/admin/sessions/{ev_id}/edit", data={
+            "csrf_token": t, "name": "Leadership Bootcamp", "client_name": "  ", "event_date": "",
+            "slug": "leadership-bootcamp", "status": "open"})
+        assert r.status_code == 200 and "Enter the client name." in r.get_data(as_text=True)  # client name is required
         r = admin.post(f"/admin/sessions/{ev_id}/edit", data={
             "csrf_token": t, "name": "Leadership Bootcamp", "client_name": "Petronas", "event_date": "",
             "slug": "leadership-bootcamp", "status": "open", "email_subject": "Hi {name} from {client}",

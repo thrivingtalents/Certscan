@@ -6,7 +6,7 @@ Participants scan a QR code, type their name and email, check a preview, and get
 
 **Admin panel** (`/admin`)
 - Password login
-- Sessions: create, edit, open/close, duplicate (reuse a design), delete; optional client name on each session
+- Sessions: create, edit, open/close, duplicate (reuse a design), delete; a client name is required on each session
 - Search (sidebar): find certificates by participant name or email, session or client name
 - Upload a certificate design as PNG, JPG or a one-page PDF
 - Drag-and-drop editor to place the `[FULL NAME]` box, with font (17 built in, including script/curvy fonts, plus any you upload), size, colour, alignment and letter case (As typed / Title Case / CAPS). Names too long for one line move onto two lines.
