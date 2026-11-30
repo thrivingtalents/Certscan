@@ -199,13 +199,15 @@ def build_message(cfg, ev, p, pdf_bytes, pictures_dir=None):
     return msg
 
 
-def deliver(cfg, msg, outbox_dir):
-    if not cfg["SMTP_HOST"]:
-        outbox = Path(outbox_dir)
-        outbox.mkdir(parents=True, exist_ok=True)
-        name = f"{datetime.now():%Y%m%d-%H%M%S}-{msg['To'].replace('@', '_at_')}.eml"
-        (outbox / name).write_bytes(bytes(msg))
-        return
+def save_to_outbox(msg, outbox_dir):
+    outbox = Path(outbox_dir)
+    outbox.mkdir(parents=True, exist_ok=True)
+    name = f"{datetime.now():%Y%m%d-%H%M%S}-{msg['To'].replace('@', '_at_')}.eml"
+    (outbox / name).write_bytes(bytes(msg))
+
+
+def open_smtp(cfg):
+    """Connect and log in to the mail server."""
     ctx = ssl.create_default_context()
     if cfg["SMTP_SSL"]:
         server = smtplib.SMTP_SSL(cfg["SMTP_HOST"], cfg["SMTP_PORT"], context=ctx, timeout=30)
@@ -218,12 +220,82 @@ def deliver(cfg, msg, outbox_dir):
             server.ehlo()
         if cfg["SMTP_USER"]:
             server.login(cfg["SMTP_USER"], cfg["SMTP_PASSWORD"])
-        server.send_message(msg)
-    finally:
+    except BaseException:
+        _quit(server)
+        raise
+    return server
+
+
+def _quit(server):
+    try:
+        server.quit()
+    except Exception:  # noqa: BLE001
         try:
-            server.quit()
+            server.close()
         except Exception:  # noqa: BLE001
             pass
+
+
+def deliver(cfg, msg, outbox_dir):
+    """Send one email on a connection of its own (used for the test email)."""
+    if not cfg["SMTP_HOST"]:
+        save_to_outbox(msg, outbox_dir)
+        return
+    server = open_smtp(cfg)
+    try:
+        server.send_message(msg)
+    finally:
+        _quit(server)
+
+
+class MailConnection:
+    """A mail-server connection the queue keeps open between emails.
+
+    Connecting and logging in takes a second or two, so when a hall registers at once, sending every email
+    over one connection gets them all out much sooner. The connection is checked before each email, replaced
+    when the mail settings change or after MAX_EMAILS, and closed after IDLE_SECONDS without an email.
+    """
+    MAX_EMAILS = 50      # some providers cap the emails sent on one connection
+    IDLE_SECONDS = 30    # servers drop idle connections anyway; don't hold one open between events
+
+    def __init__(self):
+        self.server = None
+        self.key = None
+        self.sent = 0
+        self.last_used = 0.0
+
+    def send(self, cfg, msg, outbox_dir):
+        if not cfg["SMTP_HOST"]:
+            self.close()
+            save_to_outbox(msg, outbox_dir)
+            return
+        key = tuple(cfg[k] for k in SETTING_KEYS if k != "MAIL_FROM")
+        if self.server is not None and (key != self.key or self.sent >= self.MAX_EMAILS or not self._alive()):
+            self.close()
+        if self.server is None:
+            self.server, self.key, self.sent = open_smtp(cfg), key, 0
+        try:
+            self.server.send_message(msg)
+        except BaseException:
+            self.close()  # the next email starts on a fresh connection
+            raise
+        self.sent += 1
+        self.last_used = time.monotonic()
+
+    def _alive(self):
+        try:
+            return self.server.noop()[0] == 250
+        except Exception:  # noqa: BLE001
+            return False
+
+    def close_if_idle(self):
+        if self.server is not None and time.monotonic() - self.last_used > self.IDLE_SECONDS:
+            self.close()
+
+    def close(self):
+        if self.server is not None:
+            _quit(self.server)
+        self.server = None
 
 
 class MailWorker(threading.Thread):
@@ -235,6 +307,7 @@ class MailWorker(threading.Thread):
         self.tpl_dir, self.cert_dir = self.data_dir / "templates", self.data_dir / "certs"
         self._wake = threading.Event()
         self._stop = threading.Event()
+        self.smtp = MailConnection()
 
     def wake(self):
         self._wake.set()
@@ -260,8 +333,10 @@ class MailWorker(threading.Thread):
             if sent:
                 time.sleep(self.cfg["MAIL_SEND_INTERVAL"])  # only emails need pacing for the provider
             elif not made:
+                self.smtp.close_if_idle()
                 self._wake.wait(timeout=3)
                 self._wake.clear()
+        self.smtp.close()
         conn.close()
 
     def make_one_pdf(self, conn):
@@ -306,7 +381,7 @@ class MailWorker(threading.Thread):
                 pdf_name = make_pdf(conn, row["id"], self.tpl_dir, self.cert_dir)
             pdf = (self.cert_dir / pdf_name).read_bytes()
             msg = build_message(cfg, ev, row, pdf, self.data_dir / PICTURE_DIR)
-            deliver(cfg, msg, self.data_dir / "outbox")
+            self.smtp.send(cfg, msg, self.data_dir / "outbox")
         except Exception as exc:  # noqa: BLE001
             attempts = row["email_attempts"]
             err = f"{exc.__class__.__name__}: {exc}"[:500]

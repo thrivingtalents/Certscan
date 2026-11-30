@@ -762,7 +762,89 @@ def test_client_search_qr_and_email_extras():
     assert abs(middle - 595 / 2) < 0.01
 
 
+class FakeSMTP:
+    """A tiny mail server on localhost that counts connections and messages, and can drop connections."""
+
+    def __init__(self):
+        import socketserver
+        import threading
+        self.connections, self.messages, self.drop_open = 0, [], False
+        fake = self
+
+        class Handler(socketserver.StreamRequestHandler):
+            def handle(self):
+                fake.connections += 1
+                conn_no = fake.connections
+                say = lambda line: self.wfile.write(line.encode() + b"\r\n")  # noqa: E731
+                say("220 fake ready")
+                for raw in self.rfile:
+                    cmd = raw.decode().strip().upper()
+                    if cmd == "NOOP" and fake.drop_open == conn_no:
+                        return  # the server hung up on an open connection
+                    if cmd.startswith("EHLO"):
+                        say("250 fake")
+                    elif cmd == "DATA":
+                        say("354 go ahead")
+                        body = b"".join(iter(self.rfile.readline, b".\r\n"))
+                        fake.messages.append(body)
+                        say("250 queued")
+                    elif cmd == "QUIT":
+                        say("221 bye")
+                        return
+                    else:  # MAIL, RCPT, NOOP, RSET
+                        say("250 ok")
+
+        socketserver.ThreadingTCPServer.allow_reuse_address = True
+        self.server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), Handler)
+        self.server.daemon_threads = True
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def test_mail_queue_reuses_connection():
+    """The queue sends a run of emails over one mail-server connection instead of logging in for each."""
+    from email.message import EmailMessage
+    fake = FakeSMTP()
+    cfg = {"SMTP_HOST": "127.0.0.1", "SMTP_PORT": fake.port, "SMTP_USER": "", "SMTP_PASSWORD": "",
+           "SMTP_SSL": False, "SMTP_STARTTLS": False, "MAIL_FROM": "a@cert.test"}
+
+    def msg(i):
+        m = EmailMessage()
+        m["From"], m["To"], m["Subject"] = "a@cert.test", f"p{i}@cert.test", f"Certificate {i}"
+        m.set_content("hi")
+        return m
+
+    smtp = mailer.MailConnection()
+    try:
+        for i in range(5):
+            smtp.send(cfg, msg(i), None)
+        assert len(fake.messages) == 5 and fake.connections == 1
+        # changed mail settings (here the password) start a new connection
+        smtp.send({**cfg, "SMTP_PASSWORD": "new"}, msg(5), None)
+        assert len(fake.messages) == 6 and fake.connections == 2
+        # a connection the server dropped is noticed and replaced, and the email still goes out
+        fake.drop_open = fake.connections
+        smtp.send({**cfg, "SMTP_PASSWORD": "new"}, msg(6), None)
+        assert len(fake.messages) == 7 and fake.connections == 3
+        # the connection is renewed after MAX_EMAILS
+        smtp.sent = smtp.MAX_EMAILS
+        smtp.send({**cfg, "SMTP_PASSWORD": "new"}, msg(7), None)
+        assert len(fake.messages) == 8 and fake.connections == 4
+        # and closed after a quiet spell
+        smtp.last_used -= smtp.IDLE_SECONDS + 1
+        smtp.close_if_idle()
+        assert smtp.server is None
+    finally:
+        smtp.close()
+        fake.stop()
+
+
 if __name__ == "__main__":
+    test_mail_queue_reuses_connection()
     test_client_search_qr_and_email_extras()
     test_full_flow()
     test_email_settings()
