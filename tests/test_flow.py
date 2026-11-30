@@ -94,8 +94,8 @@ def test_full_flow():
         assert r.status_code == 302 and r.headers["Location"].endswith("/confirm")
         page = user.get(url + "/confirm").get_data(as_text=True)
         assert "aisyah@example.com" in page
-        prev = user.get(url + "/preview.png")
-        assert prev.status_code == 200 and prev.data[:4] == b"\x89PNG"
+        prev = user.get(url + "/preview.jpg")
+        assert prev.status_code == 200 and prev.data[:2] == b"\xff\xd8"  # a JPEG, light enough for mobile data
         t = csrf(user, url + "/confirm")
         r = user.post(url + "/confirm", data={"csrf_token": t})
         assert r.status_code == 302 and "/done/" in r.headers["Location"]

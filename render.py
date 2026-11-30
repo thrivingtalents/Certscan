@@ -6,6 +6,8 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw
 from pypdf import PdfReader, PdfWriter
+from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
+from reportlab import rl_config
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.lib.colors import HexColor
 from reportlab.lib.utils import ImageReader
@@ -14,6 +16,11 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 FONT_DIR = Path(__file__).resolve().parent / "static" / "fonts"
+
+# ReportLab writes images as ASCII85 text by default, and without its optional C speed-up that encoding runs in
+# plain Python: about a second for every certificate made from a full-size design. Binary streams are faster
+# and about 20% smaller, and every PDF reader opens them.
+rl_config.useA85 = 0
 
 # key -> (label shown in admin, ttf file, css font-family used in the editor preview, group)
 FONTS = {
@@ -281,28 +288,60 @@ def render_many(ev, names, template_dir, out, title=None):
     if ev["template_kind"] != "pdf":
         return
 
-    # PDF designs: each name goes on its own blank page with the design merged underneath. (Adding the design
-    # page itself for every name makes pypdf share one page object, so every page would show every name.)
-    base = PdfReader(str(tpl_path)).pages[0]
+    # PDF designs: the design is stored once as a reusable drawing (a form) and each name gets its own page that
+    # draws it, with the name layer merged on top. Merging the design page itself into each page made pypdf
+    # re-read every drawing command of the design, about a second per certificate for a detailed Canva PDF.
+    # (Adding the design page for every name would make pypdf share one page object, so every page would show
+    # every name.)
     writer = PdfWriter()
+    design = _design_form(writer, PdfReader(str(tpl_path)).pages[0])
     for overlay in PdfReader(io.BytesIO(buf.getvalue())).pages:
         page = writer.add_blank_page(W, H)
-        page.merge_page(base)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/XObject"): DictionaryObject({NameObject("/CQDesign"): design})})
+        draw = DecodedStreamObject()
+        draw.set_data(b"q /CQDesign Do Q\n")
+        page[NameObject("/Contents")] = writer._add_object(draw)
         page.merge_page(overlay)
     writer.add_metadata({"/Title": title})
     writer.write(out)
 
 
-def pdf_to_png(pdf_bytes, width=1200):
+def _design_form(writer, page):
+    """Copy a design page into writer as a form that pages can draw. Returns its reference."""
+    contents = page.get_contents()
+    box = page.mediabox
+    form = DecodedStreamObject()
+    form.set_data(contents.get_data() if contents is not None else b"")
+    resources = page.get("/Resources")
+    form.update({
+        NameObject("/Type"): NameObject("/XObject"),
+        NameObject("/Subtype"): NameObject("/Form"),
+        NameObject("/BBox"): ArrayObject(FloatObject(v) for v in (box.left, box.bottom, box.right, box.top)),
+        NameObject("/Resources"): resources.get_object().clone(writer) if resources is not None else DictionaryObject(),
+    })
+    return writer._add_object(form.flate_encode())
+
+
+def _pdf_image(pdf_bytes, width):
     pdf = pdfium.PdfDocument(pdf_bytes)
     try:
         page = pdf[0]
-        scale = width / page.get_width()
-        img = page.render(scale=scale).to_pil().convert("RGB")
+        return page.render(scale=width / page.get_width()).to_pil().convert("RGB")
     finally:
         pdf.close()
+
+
+def pdf_to_png(pdf_bytes, width=1200):
     out = io.BytesIO()
-    img.save(out, "PNG", optimize=True)
+    _pdf_image(pdf_bytes, width).save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
+def pdf_to_jpeg(pdf_bytes, width=1000):
+    """A quick-to-download picture of the first page, for showing on phones (about a quarter of a PNG's size)."""
+    out = io.BytesIO()
+    _pdf_image(pdf_bytes, width).save(out, "JPEG", quality=85, progressive=True)
     return out.getvalue()
 
 

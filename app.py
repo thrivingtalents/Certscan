@@ -346,7 +346,7 @@ def create_app(overrides=None):
             return None
         return p
 
-    @app.get("/r/<slug>/preview.png")
+    @app.get("/r/<slug>/preview.jpg")
     def public_preview(slug):
         ev = event_by_slug(slug)
         p = pending_for(slug)
@@ -355,7 +355,7 @@ def create_app(overrides=None):
         if not limiter.allow(("prev", client_ip()), 30):
             abort(429)
         pdf = render.render_certificate(ev, p["full_name"], tpl_dir)
-        return Response(render.pdf_to_png(pdf, width=1000), mimetype="image/png",
+        return Response(render.pdf_to_jpeg(pdf, width=1000), mimetype="image/jpeg",
                         headers={"Cache-Control": "no-store"})
 
     @app.route("/r/<slug>/confirm", methods=["GET", "POST"])
