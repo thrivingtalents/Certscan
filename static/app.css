@@ -283,7 +283,8 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 
 /* ---------- design editor ---------- */
 .fp-default{font-style:normal;font-size:10.5px;font-weight:600;color:var(--ok-ink);background:var(--ok-soft);border-radius:6px;padding:1px 6px;margin-left:4px}
-.panel .saveactions{background:var(--soft);border-radius:14px 14px 0 0}
+.panel .saveactions{background:var(--soft);border-radius:14px 14px 0 0;display:flex;flex-direction:column;gap:8px}
+.panel .saveactions .btn{width:100%}
 .maildialog{width:min(780px,calc(100vw - 32px));height:min(88vh,900px);padding:0;border:0;border-radius:16px;box-shadow:0 20px 60px rgba(20,25,60,.35);overflow:hidden}
 .maildialog[open]{display:flex;flex-direction:column}
 .maildialog::backdrop{background:rgba(21,27,56,.55)}
