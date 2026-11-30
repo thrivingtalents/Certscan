@@ -1,6 +1,7 @@
 """Certificate rendering: template processing, name stamping, previews and QR codes."""
 import io
 import re
+import threading
 from pathlib import Path
 
 import pypdfium2 as pdfium
@@ -323,13 +324,24 @@ def _design_form(writer, page):
     return writer._add_object(form.flate_encode())
 
 
+# PDFium is not thread-safe: two threads calling it at once, even on different documents, can crash or hang.
+# gunicorn runs several request threads per worker, so a hall of people checking their name preview at the same
+# moment could leave a worker with every thread stuck and the site hanging for anyone routed to it.
+_PDFIUM_LOCK = threading.Lock()
+
+
 def _pdf_image(pdf_bytes, width):
-    pdf = pdfium.PdfDocument(pdf_bytes)
-    try:
-        page = pdf[0]
-        return page.render(scale=width / page.get_width()).to_pil().convert("RGB")
-    finally:
-        pdf.close()
+    with _PDFIUM_LOCK:
+        pdf = pdfium.PdfDocument(pdf_bytes)
+        try:
+            page = pdf[0]
+            bitmap = page.render(scale=width / page.get_width())
+            img = bitmap.to_pil().convert("RGB")  # copies the pixels, so they outlive the bitmap
+            bitmap.close()
+            page.close()
+            return img
+        finally:
+            pdf.close()
 
 
 def pdf_to_png(pdf_bytes, width=1200):
