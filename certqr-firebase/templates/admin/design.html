@@ -1,0 +1,82 @@
+{% extends "admin/base.html" %}{% set nav = 'sessions' %}{% set tab = 'design' %}
+{% block title %}Certificate design{% endblock %}
+{% block main %}
+{% include "admin/_tabs.html" %}
+<form method="post" id="designForm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="then" id="then" value="">
+<input type="hidden" name="name_x" id="name_x" value="{{ ev.name_x }}">
+<input type="hidden" name="name_y" id="name_y" value="{{ ev.name_y }}">
+<input type="hidden" name="name_w" id="name_w" value="{{ ev.name_w }}">
+<div class="editor">
+  <div class="stage">
+    <div class="canvas" id="canvas">
+      <img id="tpl" src="{{ url_for('admin_template_png', event_id=ev.id) }}" alt="Certificate template" draggable="false">
+      <div class="guide" id="guide"></div>
+      <div class="namebox" id="box" tabindex="0" aria-label="Name position. Drag, or use arrow keys.">
+        <div class="tag">[FULL NAME]</div><span id="txt"></span>
+        <div class="h l" data-h="l"></div><div class="h r" data-h="r"></div>
+      </div>
+    </div>
+    <p class="hint" style="margin-top:12px">Drag the box to where the name should appear. Drag the side handles to set the maximum width; names too long for one line move onto two, staying centred on the same spot. Arrow keys nudge it.</p>
+  </div>
+  <div class="card panel">
+    <div class="sec saveactions">
+      <button class="btn" type="submit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Save certificate</button>
+      <button class="btn o" type="button" id="pdfBtn">Preview PDF</button>
+      <button class="btn o" type="submit" onclick="document.getElementById('then').value='qr'">Save and get QR code</button>
+    </div>
+    <div class="sec">
+      <label class="lbl" for="sample">Try a name</label>
+      <input type="text" id="sample" value="Nur Aisyah binti Rahman">
+    </div>
+    <div class="sec">
+      <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:6px">
+        <span class="lbl" style="margin:0">Font</span>
+        <span class="small muted">Selected: <b id="fpCurrent" style="color:var(--accent-ink)"></b></span>
+      </div>
+      <button type="button" class="linkbtn small" id="fpDefault" data-key="{{ default_font }}" style="margin-bottom:8px">Use the default font ({{ default_label }})</button>
+      {# the list below is what admins click; the select keeps the form value and feeds the live preview #}
+      <select name="name_font" id="font" class="sr-only" tabindex="-1" aria-hidden="true">
+        {% for group, items in font_choices %}<optgroup label="{{ group }}">
+          {% for key, label, css in items %}<option value="{{ key }}" data-css="{{ css }}" {{ 'selected' if ev.name_font == key }}>{{ label }}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select>
+      <div class="fontpick" id="fontpick" role="listbox" aria-label="Font">
+        {% for group, items in font_choices %}<div class="fp-group">{{ group }}</div>
+          {% for key, label, css in items %}<button type="button" class="fp-item" role="option" data-key="{{ key }}" data-label="{{ label }}"
+              aria-selected="{{ 'true' if ev.name_font == key else 'false' }}">
+            <span class="fp-sample" data-font="{{ css }}">Nur Aisyah</span>
+            <span class="fp-label">{{ label }}{% if key == default_font %} <em class="fp-default">Default</em>{% endif %}</span>
+            <span class="fp-tick" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg></span>
+          </button>{% endfor %}
+        {% endfor %}
+      </div>
+      <div class="hint"><a href="{{ url_for('admin_fonts') }}">Upload your own font</a></div>
+      <div class="row" style="margin-top:14px;flex-wrap:nowrap">
+        <div style="flex:1"><label class="lbl" for="size">Size</label><input type="range" name="name_size" id="size" min="0.02" max="0.16" step="0.001" value="{{ ev.name_size }}"></div>
+        <div><label class="lbl" for="color">Colour</label><input type="color" name="name_color" id="color" value="{{ ev.name_color }}"></div>
+      </div>
+    </div>
+    <div class="sec">
+      <label class="lbl">Alignment</label>
+      <div class="seg">
+        {% for v, l in [('left','Left'),('center','Centre'),('right','Right')] %}<label><input type="radio" name="name_align" value="{{ v }}" {{ 'checked' if ev.name_align == v }}><span>{{ l }}</span></label>{% endfor %}
+      </div>
+      <label class="lbl" style="margin-top:14px">Letter case</label>
+      <div class="seg">
+        {% for v, l in [('as_typed','As typed'),('title','Title Case'),('upper','CAPS')] %}<label><input type="radio" name="name_case" value="{{ v }}" {{ 'checked' if ev.name_case == v }}><span>{{ l }}</span></label>{% endfor %}
+      </div>
+      <p class="hint">Title Case fixes “nur aisyah BINTI rahman” into “Nur Aisyah binti Rahman”.</p>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}
+<style>{% for group, items in font_choices if group == "Uploaded" %}{% for key, label, css in items %}
+@font-face{font-family:"{{ css }}";src:url({{ url_for('admin_font_file', key=key) }})}{% endfor %}{% endfor %}</style>
+<script>window.PDF_URL = "{{ url_for('admin_sample', event_id=ev.id) }}";</script>
+<script src="{{ url_for('static', filename='editor.js') }}"></script>
+{% endblock %}

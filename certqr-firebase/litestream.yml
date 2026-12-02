@@ -1,0 +1,10 @@
+# Litestream: continuous backup of the SQLite database to Cloud Storage.
+# ${DB_PATH} and ${LITESTREAM_BUCKET} come from the Cloud Run environment.
+dbs:
+  - path: ${DB_PATH}
+    replicas:
+      - type: gcs
+        bucket: ${LITESTREAM_BUCKET}
+        path: litestream/certqr.db
+        sync-interval: 1s
+        retention: 168h
