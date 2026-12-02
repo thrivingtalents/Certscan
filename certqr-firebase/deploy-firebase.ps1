@@ -6,24 +6,31 @@ Run it from this folder:
     .\deploy-firebase.ps1 -ProjectId my-firebase-project
 
 Safe to run again for every update. See DEPLOY-FIREBASE.md for the one-time setup.
+GitHub Actions runs it with -SkipSetup on every push to main (.github/workflows/deploy-firebase.yml).
 #>
 param(
     [Parameter(Mandatory = $true)][string]$ProjectId,
     [string]$Region = "asia-southeast1",
     [string]$Service = "certqr",
     # 0 = the server sleeps when nobody uses it (cheapest; the first visit after a quiet spell takes a few seconds).
-    # Use 1 during a live event so it is always awake.
-    [ValidateRange(0, 1)][int]$MinInstances = 0,
-    # Leave empty to use https://<ProjectId>.web.app. Set it to your own domain before printing QR codes.
+    # 1 = always awake, for live events. Leave it out to keep whatever the server has now.
+    [ValidateRange(-1, 1)][int]$MinInstances = -1,
+    # Your own address, e.g. https://cert.example.com. Leave it out to keep the current one
+    # (https://<ProjectId>.web.app on the first deploy). Set it before printing QR codes.
     [string]$BaseUrl = "",
+    # Only build and deploy: skip creating the bucket, secrets and permissions. Used by GitHub Actions,
+    # whose deploy account isn't allowed to change those.
+    [switch]$SkipSetup,
     [string]$AppName = "CertQR",
     [string]$DisplayTz = "Asia/Kuala_Lumpur"
 )
 
 $ErrorActionPreference = "Continue"
 Set-Location -Path $PSScriptRoot
-# pick up tools installed since this window was opened (e.g. the Google Cloud CLI)
-$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+if ($env:OS -eq "Windows_NT") {
+    # pick up tools installed since this window was opened (e.g. the Google Cloud CLI)
+    $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+}
 $Bucket = "$ProjectId-certqr-data"
 
 function Invoke-Step([string]$Title, [scriptblock]$Command) {
@@ -63,6 +70,7 @@ if ($run.serviceId -ne $Service -or $run.region -ne $Region) {
 }
 
 # ---------------------------------------------------------------- Google Cloud setup (only does what's missing)
+if (-not $SkipSetup) {
 Invoke-Step "Turning on the Google Cloud services CertQR needs" {
     gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com `
         secretmanager.googleapis.com storage.googleapis.com firebasehosting.googleapis.com --project $ProjectId
@@ -105,31 +113,40 @@ foreach ($secret in @("certqr-secret-key", "certqr-admin-password")) {
         gcloud secrets add-iam-policy-binding $secret --member=$runAccount --role=roles/secretmanager.secretAccessor --project $ProjectId --quiet *> $null
     }
 }
+}
 
 # ---------------------------------------------------------------- app on Cloud Run
+# --update-env-vars keeps settings that aren't listed here, such as a BASE_URL set by an earlier deploy
 $envVars = "DATA_DIR=/var/data,DB_PATH=/var/lib/certqr/certqr.db,LITESTREAM_BUCKET=$Bucket,FIREBASE_PROJECT=$ProjectId,APP_NAME=$AppName,DISPLAY_TZ=$DisplayTz"
 if ($BaseUrl) { $envVars += ",BASE_URL=$($BaseUrl.TrimEnd('/'))" }
+$extra = @()
+if ($MinInstances -ge 0) { $extra += "--min-instances=$MinInstances" }
+# making the service public changes its permissions, which only the one-time setup is allowed to do
+if (-not $SkipSetup) { $extra += "--allow-unauthenticated" }
 
 # max-instances 1: SQLite and its Litestream backup must have a single writer.
 # no-cpu-throttling: the email/certificate worker keeps running after a page has been answered.
 Invoke-Step "Building and deploying the app to Cloud Run (takes 3-6 minutes)" {
     gcloud run deploy $Service --source . --project $ProjectId --region $Region `
         --execution-environment gen2 --no-cpu-throttling --cpu-boost --cpu 1 --memory 1Gi `
-        --min-instances $MinInstances --max-instances 1 --concurrency 40 --timeout 300 `
-        --allow-unauthenticated `
+        --max-instances 1 --concurrency 40 --timeout 300 `
         --clear-volumes --clear-volume-mounts `
         --add-volume "name=data,type=cloud-storage,bucket=$Bucket" `
         --add-volume-mount "volume=data,mount-path=/var/data" `
-        --set-env-vars $envVars `
+        --update-env-vars $envVars `
         --set-secrets "SECRET_KEY=certqr-secret-key:latest,ADMIN_PASSWORD=certqr-admin-password:latest" `
-        --quiet
+        @extra --quiet
 }
 
 # ---------------------------------------------------------------- Firebase Hosting
 Invoke-Step "Building the Firebase Hosting folder" { python tools/build_public.py }
 Invoke-Step "Deploying Firebase Hosting" { npx --yes firebase-tools@latest deploy --only hosting --project $ProjectId }
 
-$site = if ($BaseUrl) { $BaseUrl.TrimEnd('/') } else { "https://$ProjectId.web.app" }
+$site = if ($BaseUrl) { $BaseUrl.TrimEnd('/') } else {
+    $svc = (gcloud run services describe $Service --project $ProjectId --region $Region --format=json 2>$null) -join "`n" | ConvertFrom-Json
+    $current = ($svc.spec.template.spec.containers[0].env | Where-Object { $_.name -eq "BASE_URL" }).value
+    if ($current) { $current.TrimEnd('/') } else { "https://$ProjectId.web.app" }
+}
 Write-Host ""
 Write-Host "Done. Admin panel: $site/admin" -ForegroundColor Green
 # (/healthz isn't reachable on Cloud Run: Google reserves that path. Cloud Run checks the port itself.)

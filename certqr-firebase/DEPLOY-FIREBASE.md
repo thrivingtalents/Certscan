@@ -34,11 +34,26 @@ Options:
 
 | Option | Default | Notes |
 |---|---|---|
-| `-MinInstances` | `0` | `0`: the server sleeps when idle (cheapest; the first visit after a quiet spell takes a few seconds). Use `1` on event days so it is always awake, then redeploy with `0`. |
-| `-BaseUrl` | `https://<ProjectId>.web.app` | Set it once you add a custom domain in Firebase Hosting, **before printing QR codes**. Also set it if your Firebase site name differs from the project ID. |
+| `-MinInstances` | keep current (`0` at first) | `0`: the server sleeps when idle (cheapest; the first visit after a quiet spell takes a few seconds). Use `1` on event days so it is always awake, then redeploy with `0`. |
+| `-BaseUrl` | keep current (`https://<ProjectId>.web.app` at first) | Set it once you add a custom domain in Firebase Hosting, **before printing QR codes**. Also set it if your Firebase site name differs from the project ID. |
+| `-SkipSetup` | off | Only build and deploy; skip the bucket, secrets and permissions. GitHub Actions uses this. |
 | `-Region` / `-Service` | `asia-southeast1` / `certqr` | If you change them, change `firebase.json` to match. |
 
 Then open `https://<project>.web.app/admin` and set up email under **Email setup**, as on Render.
+
+## Automatic deploys from GitHub
+
+Every push to `main` that changes something in `certqr-firebase/` deploys the site by itself through GitHub Actions ([.github/workflows/deploy-firebase.yml](../.github/workflows/deploy-firebase.yml)). The app at the top of the repository still goes to Render, as before.
+
+What happens on each push:
+1. The app's tests run. If any fail, nothing is deployed and the live site keeps running the previous version.
+2. Cloud Run and Firebase Hosting are deployed, the same as running the script by hand. It takes about 5–7 minutes.
+
+To see whether it worked, open the repository on GitHub → **Actions** → **Deploy CertQR to Firebase**. A green tick means it's live; a red cross means it stopped, and the live site wasn't changed. To deploy again without a code change, open that page and click **Run workflow**.
+
+Automatic deploys keep the current settings: the always-awake setting (`-MinInstances`) and your own address (`-BaseUrl`). Change those by running the script by hand, as above.
+
+How GitHub signs in: Google Cloud trusts GitHub's sign-in token through Workload Identity Federation, only for pushes to `main` of `thrivingtalents/Certscan`, so no password or key is stored in GitHub. GitHub acts as a deploy-only account, `github-deployer`, which can build and deploy but can't read the app's secrets or change permissions. This was set up once with `tools/setup-github-deploy.ps1`; run it again if the repository is renamed or moved.
 
 ## What changed from the Render version
 
