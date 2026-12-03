@@ -47,7 +47,7 @@
     <td class="muted">{{ r.email or '—' }}</td>
     <td class="muted small" title="{{ r.created_at }} UTC">{{ r.created_at|localtime }}</td>
     <td><span class="pill {{ r.email_status }}" {% if r.email_error %}title="{{ r.email_error }}"{% endif %}>{{ statuses.get(r.email_status, r.email_status) }}</span>
-      {% if r.email_status == 'failed' and r.email_error %}<div class="small" style="color:var(--bad);max-width:220px;margin-top:3px">{{ r.email_error[:90] }}</div>{% endif %}</td>
+      {% if r.email_status == 'failed' and r.email_error %}<div class="small" style="color:var(--bad-ink);font-weight:500;max-width:220px;margin-top:3px">{{ r.email_error[:90] }}</div>{% endif %}</td>
     <td>
       <div class="row" style="flex-wrap:nowrap;gap:6px">
         {% if r.pdf_file %}

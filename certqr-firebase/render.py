@@ -371,7 +371,7 @@ def qr_matrix(data):
     return [[bool(v) for v in row] for row in w.qr.modules]
 
 
-def qr_png(data, box=16, border=4, fg=(17, 22, 46), bg=(255, 255, 255)):
+def qr_png(data, box=16, border=4, fg=(3, 25, 102), bg=(255, 255, 255)):
     m = qr_matrix(data)
     n = len(m)
     size = (n + border * 2) * box
@@ -387,7 +387,7 @@ def qr_png(data, box=16, border=4, fg=(17, 22, 46), bg=(255, 255, 255)):
     return out.getvalue()
 
 
-def qr_svg(data, border=4, fg="#11162E"):
+def qr_svg(data, border=4, fg="#031966"):
     m = qr_matrix(data)
     n = len(m) + border * 2
     d = "".join(f"M{c + border} {r + border}h1v1h-1z" for r, row in enumerate(m) for c, v in enumerate(row) if v)
