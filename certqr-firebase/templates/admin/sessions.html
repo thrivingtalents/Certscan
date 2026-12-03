@@ -1,16 +1,8 @@
 {% extends "admin/base.html" %}{% set nav = 'sessions' %}
 {% block title %}{{ 'Search' if q else 'Sessions' }}{% endblock %}
 {% block main %}
-<div class="head">
-  {% if q %}
-  <div><h1>Results for “{{ q }}”</h1><div class="sub">{{ found|length }}{{ '+' if found|length >= 200 }} certificate{{ '' if found|length == 1 else 's' }} · {{ events|length }} session{{ '' if events|length == 1 else 's' }}</div></div>
-  {% else %}
-  <div><h1>Sessions</h1><div class="sub">{{ events|length }} session{{ '' if events|length == 1 else 's' }} · {{ total_sent }} certificates sent{% if not smtp %} · <a href="{{ url_for('admin_email') }}">Outbox mode: emails aren't being sent yet</a>{% endif %}</div></div>
-  {% endif %}
-  <div class="spacer"></div>
-  <a class="btn" href="{{ url_for('admin_new') }}">+ New session</a>
-</div>
 <section class="sunband">
+<div class="sunband-in">
 <h2>Find a certificate</h2>
 <form class="pagesearch" method="get" action="{{ url_for('admin_home') }}" role="search">
   <div class="searchbox">
@@ -20,7 +12,19 @@
   <button class="btn">Search</button>
   {% if q %}<a class="btn o" href="{{ url_for('admin_home') }}">Clear</a>{% endif %}
 </form>
+</div>
 </section>
+
+<div class="evcol">
+<div class="head">
+  {% if q %}
+  <div><h1>Results for “{{ q }}”</h1><div class="sub">{{ found|length }}{{ '+' if found|length >= 200 }} certificate{{ '' if found|length == 1 else 's' }} · {{ events|length }} session{{ '' if events|length == 1 else 's' }}</div></div>
+  {% else %}
+  <div><h1>Sessions</h1><div class="sub">{{ events|length }} session{{ '' if events|length == 1 else 's' }} · {{ total_sent }} certificates sent{% if not smtp %} · <a href="{{ url_for('admin_email') }}">Outbox mode: emails aren't being sent yet</a>{% endif %}</div></div>
+  {% endif %}
+  <div class="spacer"></div>
+  <a class="btn" href="{{ url_for('admin_new') }}">+ New session</a>
+</div>
 
 {% if q %}
 <h2 class="sectitle">Certificates</h2>
@@ -58,46 +62,75 @@
   {% endif %}
 </div>
 {% else %}
-<div class="grid">
+{% set n_open = events|selectattr('status', 'equalto', 'open')|list|length %}
+<div class="evfilter" role="tablist" aria-label="Show sessions">
+  <button type="button" role="tab" aria-selected="true" data-show="all">All<span>{{ events|length }}</span></button>
+  <button type="button" role="tab" aria-selected="false" data-show="open">Open<span>{{ n_open }}</span></button>
+  <button type="button" role="tab" aria-selected="false" data-show="closed">Closed<span>{{ events|length - n_open }}</span></button>
+</div>
+<div class="evlist">
 {% for e in events %}
-  <div class="card ev">
-    <a class="thumb" href="{{ url_for('admin_participants', event_id=e.id) }}">
+  <article class="card evrow" data-status="{{ e.status }}">
+    <a class="thumb" href="{{ url_for('admin_participants', event_id=e.id) }}" tabindex="-1" aria-hidden="true">
       {% if e.preview_file %}<img src="{{ url_for('admin_template_thumb', event_id=e.id, v=e.preview_file) }}" alt="" loading="lazy">{% else %}<span class="faint small">No design uploaded</span>{% endif %}
     </a>
     <div class="body">
-      <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
-        <h2><a href="{{ url_for('admin_participants', event_id=e.id) }}" style="color:inherit;text-decoration:none">{{ e.name }}</a></h2>
-        <span class="pill {{ e.status }}">{{ 'Open' if e.status == 'open' else 'Closed' }}</span>
+      <div class="evtop">
+        <h2><a href="{{ url_for('admin_participants', event_id=e.id) }}">{{ e.name }}</a></h2>
+        <details class="more">
+          <summary aria-label="More actions for {{ e.name }}" title="More actions">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
+          </summary>
+          <div class="menu">
+            <a href="{{ url_for('admin_participants', event_id=e.id) }}">Participants</a>
+            <a href="{{ url_for('admin_design', event_id=e.id) }}">Certificate design</a>
+            <a href="{{ url_for('admin_qr', event_id=e.id) }}">QR code</a>
+            <a href="{{ url_for('admin_edit', event_id=e.id) }}">Settings &amp; email</a>
+            <hr>
+            <form method="post" action="{{ url_for('admin_duplicate', event_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button title="New session with the same design">Duplicate</button></form>
+            <form method="post" action="{{ url_for('admin_delete', event_id=e.id) }}" class="del"
+                  data-confirm="Delete “{{ e.name }}”{% if e.n_total %} and its {{ e.n_total }} certificate{{ 's' if e.n_total != 1 }}{% endif %}? Their download links stop working. This can't be undone.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button aria-label="Delete {{ e.name }}">Delete session</button>
+            </form>
+          </div>
+        </details>
       </div>
-      <div class="client {{ 'none' if not e.client_name }}">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20"/></svg>
-        {% if e.client_name %}<span>{{ e.client_name }}</span>{% else %}<a href="{{ url_for('admin_edit', event_id=e.id) }}">Add client name</a>{% endif %}
+      <span class="pill {{ e.status }}">{{ 'Open' if e.status == 'open' else 'Closed' }}</span>
+      <div class="evmeta">
+        <span class="client {{ 'none' if not e.client_name }}">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20"/></svg>
+          {% if e.client_name %}{{ e.client_name }}{% else %}<a href="{{ url_for('admin_edit', event_id=e.id) }}">Add client name</a>{% endif %}
+        </span>
+        <span class="dot">·</span><span>{{ e.event_date or 'No date' }}</span>
+        <span class="dot">·</span><span>/r/{{ e.slug }}</span>
       </div>
-      <div class="muted small" style="margin-top:4px">{{ e.event_date or 'No date' }} · /r/{{ e.slug }}</div>
+      <div class="evstats">
+        <span><b>{{ e.n_total }}</b>certificates</span><span><b>{{ e.n_sent }}</b>emailed</span>
+        {% if e.n_failed %}<span class="failed"><b>{{ e.n_failed }}</b>failed</span>{% endif %}
+      </div>
     </div>
-    <div class="stats">
-      <div><b>{{ e.n_total }}</b>certificates</div><div><b>{{ e.n_sent }}</b>emailed</div>
-      {% if e.n_failed %}<div style="color:var(--bad)"><b style="color:var(--bad)">{{ e.n_failed }}</b>failed</div>{% endif %}
-    </div>
-    <div class="acts">
-      <a class="btn sm o" href="{{ url_for('admin_qr', event_id=e.id) }}">QR code</a>
-      <a class="btn sm o" href="{{ url_for('admin_design', event_id=e.id) }}">Design</a>
-      <form method="post" action="{{ url_for('admin_duplicate', event_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm o" title="New session with the same design">Duplicate</button></form>
-      <form method="post" action="{{ url_for('admin_delete', event_id=e.id) }}" class="del"
-            data-confirm="Delete “{{ e.name }}”{% if e.n_total %} and its {{ e.n_total }} certificate{{ 's' if e.n_total != 1 }}{% endif %}? Their download links stop working. This can't be undone.">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn sm o icon danger-hover" title="Delete session" aria-label="Delete {{ e.name }}">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
-        </button>
-      </form>
-    </div>
-  </div>
+  </article>
 {% endfor %}
+<div class="card evempty" id="evempty"><p class="muted">No sessions here.</p></div>
 </div>
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script>
+// All / Open / Closed tabs above the list
+const rows = [...document.querySelectorAll(".evrow")];
+document.querySelectorAll(".evfilter button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".evfilter button").forEach(x => x.setAttribute("aria-selected", x === b));
+  const show = b.dataset.show;
+  let n = 0;
+  rows.forEach(r => { const on = show === "all" || r.dataset.status === show; r.hidden = !on; n += on; });
+  document.getElementById("evempty").style.display = n ? "" : "block";
+}));
+// the "..." menus close when you click elsewhere or press Escape
+document.addEventListener("click", e => document.querySelectorAll("details.more[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll("details.more[open]").forEach(d => d.open = false); });
 document.querySelectorAll("form.del").forEach(f => f.addEventListener("submit", e => {
   if (!confirm(f.dataset.confirm)) e.preventDefault();
 }));
