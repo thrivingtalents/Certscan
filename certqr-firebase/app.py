@@ -138,7 +138,7 @@ DONE_SAMPLES = [
      "message": "Congratulations on completing {session}. Your certificate of completion is ready below and "
                 "has also been sent to your email.\n\nKeep learning and keep thriving!"},
     {"label": "Webinar / talk", "heading": "Thanks for attending", "title": "Your certificate is ready, {first_name}",
-     "message": "Thank you for attending {session}. Your e-certificate has been sent to your email, and you "
+     "message": "Thank you for attending {session}. Your E-Certificate has been sent to your email, and you "
                 "can download it below at any time."},
     {"label": "For a client", "heading": "Thank you!", "title": "Certificate ready, {first_name}!",
      "message": "Thank you for being part of {session}, organised by Thriving Talents for {client}. "
@@ -427,11 +427,23 @@ def create_app(overrides=None):
         return send_file(pdf_path(p), mimetype="application/pdf", as_attachment=request.args.get("dl") == "1",
                          download_name=f"Certificate_{safe_filename(p['full_name'])}.pdf")
 
-    def pdf_path(p):
-        """Path of a participant's certificate, making it now if the background worker hasn't yet."""
-        if p["pdf_file"] and (cert_dir / p["pdf_file"]).exists():
-            return cert_dir / p["pdf_file"]
+    def pdf_path(p, ev=None):
+        """Path of a participant's certificate in the session's current design.
+
+        Makes it now if the background worker hasn't yet, or if it was made before the design last changed
+        (otherwise a download could show the name where the box used to be).
+        """
+        if p["pdf_file"]:
+            ev = ev or get_db().execute("SELECT * FROM events WHERE id=?", (p["event_id"],)).fetchone()
+            if not mailer.is_outdated(cert_dir / p["pdf_file"], ev):
+                return cert_dir / p["pdf_file"]
         return cert_dir / mailer.make_pdf(get_db(), p["id"], tpl_dir, cert_dir)
+
+    def remake_certificates(db, event_id):
+        """After a design change, have the worker re-make the session's certificates in the new design, so
+        single downloads and bulk exports all show every name where the name box is now. Returns how many."""
+        return db.execute("UPDATE participants SET pdf_file=NULL, pdf_claimed_at=NULL "
+                          "WHERE event_id=? AND pdf_file IS NOT NULL", (event_id,)).rowcount
 
     @app.route("/healthz")
     def healthz():
@@ -576,7 +588,11 @@ def create_app(overrides=None):
                     for f in old:
                         if f:
                             (tpl_dir / f).unlink(missing_ok=True)
+                    if ev is not None:
+                        remake_certificates(db, ev_id)
                 db.commit()
+                if has_upload:
+                    wake_mailer()
                 if ev is None or has_upload:
                     flash("Template uploaded. Now drag the name box to where the name should appear.", "ok")
                     return redirect(url_for("admin_design", event_id=ev_id))
@@ -613,8 +629,11 @@ def create_app(overrides=None):
                 "name_align=?, name_case=?, design_updated_at=? WHERE id=?",
                 (fnum(f.get("name_x"), .5, 0, 1), fnum(f.get("name_y"), .5, 0, 1), fnum(f.get("name_w"), .6, .05, 1),
                  fnum(f.get("name_size"), .07, .01, .3), font, color, align, case, now_iso(), event_id))
+            remade = remake_certificates(get_db(), event_id)
             get_db().commit()
-            flash("Name position saved.", "ok")
+            wake_mailer()
+            flash("Name position saved." + (f" Updating {remade} existing certificate{'s' if remade != 1 else ''} "
+                                            "to match." if remade else ""), "ok")
             if f.get("then") == "qr":
                 return redirect(url_for("admin_qr", event_id=event_id))
             return redirect(url_for("admin_design", event_id=event_id))
@@ -936,10 +955,19 @@ def create_app(overrides=None):
         rows = chosen_participants(event_id)
         if rows is None:
             return redirect(url_for("admin_participants", event_id=event_id))
-        waiting = sum(1 for p in rows if not p["pdf_file"])
-        if waiting and app.extensions.get("mail_worker"):
+        worker = app.extensions.get("mail_worker")
+        # certificates made before the design last changed would show the name in its old place
+        stale = [p["id"] for p in rows if p["pdf_file"] and mailer.is_outdated(cert_dir / p["pdf_file"], ev)]
+        if stale and worker:
+            get_db().execute(f"UPDATE participants SET pdf_file=NULL, pdf_claimed_at=NULL "
+                             f"WHERE id IN ({','.join('?' * len(stale))})", stale)
+            get_db().commit()
+            wake_mailer()
+        waiting = sum(1 for p in rows if not p["pdf_file"]) + len(stale)
+        if waiting and worker:
             # making hundreds here would outlast the server's request time limit; the worker is on it
-            flash(f"{waiting} of these certificates are still being made. Try again in a minute.", "warn")
+            flash(f"{waiting} of these certificates are still being made in the current design. "
+                  "Try again in a minute.", "warn")
             return redirect(url_for("admin_participants", event_id=event_id))
         # built on disk, not in memory: a few hundred certificates can be larger than the server's RAM
         out = tempfile.TemporaryFile()
@@ -951,7 +979,7 @@ def create_app(overrides=None):
                 while name.lower() in used:
                     name, n = f"{base}_{n}.pdf", n + 1
                 used.add(name.lower())
-                zf.write(pdf_path(p), name)
+                zf.write(pdf_path(p, ev), name)
         out.seek(0)
         return send_file(out, mimetype="application/zip", as_attachment=True,
                          download_name=f"certificates-{ev['slug']}.zip")

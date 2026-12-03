@@ -1,4 +1,5 @@
 """Certificate rendering: template processing, name stamping, previews and QR codes."""
+import gc
 import io
 import re
 import threading
@@ -258,6 +259,11 @@ def render_certificate(ev, name, template_dir):
     """Return PDF bytes for one participant."""
     out = io.BytesIO()
     render_many(ev, [name], template_dir, out, title=f"Certificate - {format_name(name, ev['name_case'])}")
+    # For a JPEG design (every uploaded PNG/JPG is stored as one) reportlab leaves the decoded picture, about
+    # 30 MB for an A4 design, in a reference cycle that Python clears only now and then. Making a few hundred
+    # imported certificates in a row then piled up gigabytes and the server ran out of memory. Clearing it
+    # here keeps memory flat for about 5% more time per certificate.
+    gc.collect()
     return out.getvalue()
 
 

@@ -595,7 +595,7 @@ def test_resend_uses_current_design():
         conn.close()
         t = csrf(admin, f"/admin/sessions/{ev_id}/participants")
         admin.post(f"/admin/participants/{pid}/resend", data={"csrf_token": t})
-        assert drain(app) == 1
+        assert drain(app) == 2  # saving the design queued the certificate to be re-made, then it's emailed
         emls = sorted((Path(tmp) / "outbox").glob("*.eml"), key=lambda f: f.stat().st_mtime)
         att = BytesParser(policy=policy.default).parsebytes(emls[-1].read_bytes())
         fonts = pdf_fonts(next(att.iter_attachments()).get_content())

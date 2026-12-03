@@ -10,6 +10,8 @@
   <div class="spacer"></div>
   <a class="btn" href="{{ url_for('admin_new') }}">+ New session</a>
 </div>
+<section class="sunband">
+<h2>Find a certificate</h2>
 <form class="pagesearch" method="get" action="{{ url_for('admin_home') }}" role="search">
   <div class="searchbox">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -18,6 +20,7 @@
   <button class="btn">Search</button>
   {% if q %}<a class="btn o" href="{{ url_for('admin_home') }}">Clear</a>{% endif %}
 </form>
+</section>
 
 {% if q %}
 <h2 class="sectitle">Certificates</h2>

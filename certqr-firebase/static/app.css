@@ -42,13 +42,13 @@
 @font-face{font-family:"Poppins";src:url(fonts/web/Poppins-Bold.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0000-024F,U+0259,U+02B0-02FF,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2715}
 
 :root{
-  --ink:#1B2140;--muted:#5A6088;--faint:#8A90AE;--line:#E3E6F0;--line2:#D3D8E8;
-  --bg:#ECEEF6;--card:#fff;--soft:#F5F6FB;--navy:#151B38;--navy2:#262E57;
-  --accent:#6D5BFF;--accent-ink:#4B3BE0;--accent-soft:#EEEBFF;
+  --ink:#0C0A0C;--muted:#625F60;--faint:#8E8A8B;--line:#E7E2E3;--line2:#D6D0D1;
+  --bg:#F4F0F1;--card:#fff;--soft:#F7F4F5;--navy:#0C0A0C;--navy2:#262325;
+  --accent:#0E26FF;--accent-ink:#0A1CC4;--accent-soft:#E8EBFF;--lime:#F5FF85;--sun:#FFBF3E;--coral:#FA6D41;
   --ok:#16A34A;--ok-soft:#DCFCE7;--ok-ink:#166534;
   --warn:#D97706;--warn-soft:#FEF3C7;--warn-ink:#92400E;
   --bad:#DC2626;--bad-soft:#FEE2E2;--bad-ink:#991B1B;
-  --r:10px;
+  --r:10px;--serif:Georgia,"CQ Serif Bold","Times New Roman",serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -76,7 +76,7 @@ p{margin:0}
 label.lbl,.lbl{display:block;font-size:12.5px;font-weight:500;color:var(--muted);margin-bottom:6px}
 input[type=text],input[type=email],input[type=url],input[type=password],input[type=date],input[type=search],select,textarea{width:100%;height:42px;border:1.5px solid var(--line2);border-radius:var(--r);padding:0 12px;font:400 14.5px Poppins,sans-serif;color:var(--ink);background:#fff;outline:none}
 textarea{height:auto;padding:10px 12px;line-height:1.5;resize:vertical}
-input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(109,91,255,.15)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,38,255,.16)}
 .field{margin-bottom:16px}
 .field .err{color:var(--bad);font-size:12.5px;margin-top:5px}
 .field.has-err input{border-color:var(--bad)}
@@ -144,7 +144,7 @@ details.fix form{display:grid;gap:8px;margin-top:8px;min-width:260px}
 .stage{position:relative;user-select:none;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:16px}
 .canvas{position:relative;line-height:0}
 .canvas img{width:100%;display:block;box-shadow:0 6px 20px rgba(20,25,60,.12)}
-.namebox{position:absolute;border:2px dashed var(--accent);background:rgba(109,91,255,.10);border-radius:4px;cursor:move;display:flex;align-items:center;white-space:nowrap;overflow:visible;line-height:1;touch-action:none}
+.namebox{position:absolute;border:2px dashed var(--accent);background:rgba(14,38,255,.08);border-radius:4px;cursor:move;display:flex;align-items:center;white-space:nowrap;overflow:visible;line-height:1;touch-action:none}
 .namebox span{display:block;width:100%}
 .namebox .h{position:absolute;top:50%;width:12px;height:22px;margin-top:-11px;background:#fff;border:2px solid var(--accent);border-radius:4px;cursor:ew-resize}
 .namebox .h.l{left:-8px}.namebox .h.r{right:-8px}
@@ -190,16 +190,16 @@ input[type=color]{width:42px;height:42px;border:1.5px solid var(--line2);border-
 .spin{width:18px;height:18px;border:2.5px solid var(--accent-soft);border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite;display:inline-block;vertical-align:-4px}
 @keyframes s{to{transform:rotate(360deg)}}
 
-.orglogo{display:block;background:#fff;border-radius:12px;padding:10px 12px 7px;margin:0 2px 16px;text-decoration:none}
-.orglogo img{display:block;width:100%;max-width:140px;height:auto;margin:0 auto}
+.orglogo{display:block;background:#fff;border-radius:10px;padding:7px 10px 5px;margin:0 2px 16px;text-decoration:none}
+.orglogo img{display:block;width:100%;max-width:96px;height:auto;margin:0 auto}
 .orglogo span{display:block;margin-top:7px;padding-top:6px;border-top:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.5px;color:var(--muted);text-align:center}
-.plainlogo{margin-bottom:22px}.plainlogo img{width:180px;max-width:70%;height:auto}
+.plainlogo{margin-bottom:20px}.plainlogo img{width:130px;max-width:60%;height:auto}
 .pub .toplogo{display:inline-block;background:#fff;border-radius:10px;padding:7px 11px;margin-bottom:14px;box-shadow:0 4px 14px rgba(20,25,60,.12)}
 .pub .toplogo img{display:block;height:34px;width:auto}
 @media (max-width:900px){
   .shell{grid-template-columns:1fr}
   .side{position:static;height:auto;flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px;padding:12px}
-  .orglogo{width:120px;margin:0 10px 0 0;padding:6px 9px}.orglogo span{display:none}.nav{display:flex;gap:4px}.side .btn{width:auto}
+  .orglogo{width:92px;margin:0 10px 0 0;padding:5px 8px}.orglogo span{display:none}.nav{display:flex;gap:4px}.side .btn{width:auto}
   .sidefoot{margin:0 0 0 auto;display:flex;align-items:center;gap:6px}.sidefoot .nav a{margin:0}
   .main{padding:20px 16px 50px}
   .editor,.qrwrap{grid-template-columns:1fr}
@@ -291,3 +291,99 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 .maildialog .dhead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
 .maildialog iframe{flex:1;width:100%;border:0;background:var(--bg)}
 @media (max-width:900px){.sidefoot .nav{border-top:0;padding-top:0}}
+
+/* ================================================================ look: warm grey page, white cards, blue pill
+   buttons with lime text, serif headings, a white side menu and a black bar for each session */
+h1,.head h1{font-family:var(--serif);font-weight:700;font-size:30px;letter-spacing:-.2px}
+h2{font-family:var(--serif);font-weight:700}
+.card h2,.ev h2{font-size:19px}
+
+/* buttons: pills */
+.btn{border-radius:999px;height:40px;padding:0 20px;background:var(--accent);color:var(--lime);border-width:1.6px}
+.btn:hover{background:var(--accent-ink);color:var(--lime)}
+.btn.o{background:#fff;color:var(--accent);border-color:var(--accent)}
+.btn.o:hover{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-ink)}
+.btn.danger{background:#fff;color:var(--bad);border-color:#F3C4C4}
+.btn.sm{height:32px;padding:0 14px;border-radius:999px;font-size:12.5px}
+.btn.icon{width:32px;padding:0}
+.btn.block{height:50px;font-size:15.5px}
+
+/* cards: white, rounded, no border */
+.card{border:0;border-radius:12px;box-shadow:0 1px 2px rgba(12,10,12,.04)}
+.card.pad{padding:24px}
+
+/* form labels: small, bold, uppercase */
+label.lbl,.lbl{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--ink)}
+input[type=text],input[type=email],input[type=url],input[type=password],input[type=date],input[type=search],select,textarea{border-radius:8px;border-color:var(--line2)}
+
+/* status pills: white with a coloured dot, uppercase */
+.pill{background:#fff;border:1px solid var(--line2);color:var(--ink);text-transform:uppercase;letter-spacing:.5px;font-size:11px;font-weight:700;height:24px;padding:0 10px}
+.pill.open,.pill.sent{background:#fff;color:var(--ok-ink)}.pill.open::before,.pill.sent::before{background:var(--ok)}
+.pill.closed,.pill.none{background:#fff;color:var(--muted)}.pill.closed::before,.pill.none::before{background:#8E8A8B}
+.pill.queued,.pill.sending{background:#fff;color:var(--accent)}
+.pill.failed{background:#fff;color:var(--bad-ink)}.pill.failed::before{background:var(--bad)}
+
+/* side menu: white with a grey highlight on the current page */
+.side{background:#fff;color:var(--ink);border-right:1px solid var(--line);padding:18px 0}
+.orglogo{background:none;padding:0 18px 16px;margin:0 0 6px;border-radius:0;border-bottom:1px solid var(--line)}
+.orglogo img{margin:0}
+.orglogo span{border-top:0;margin-top:8px;padding-top:0;text-align:left;color:var(--faint)}
+.nav a{border-radius:0;margin:0;padding:13px 20px;color:var(--ink);font-weight:500;border-bottom:1px solid var(--line)}
+.nav a:hover{background:var(--soft);color:var(--ink)}
+.nav a.on{background:#F0ECED;color:var(--ink);font-weight:700;box-shadow:inset 4px 0 0 var(--accent)}
+.sidefoot .nav{border-top:1px solid var(--line);padding-top:0}
+.sidefoot form{padding:12px 20px 0}
+.side .btn{width:100%;background:#fff;border-color:var(--accent);color:var(--accent)}
+.side .btn:hover{background:var(--accent-soft)}
+
+/* each session: black bar with its name and uppercase tabs */
+.sessbar{background:var(--navy);color:#fff;margin:-28px -34px 26px;padding:20px 34px 0}
+.sessbar-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sessbar h1{color:#fff;font-size:28px}
+.sessbar .sub{color:#CFCACB;font-size:13.5px;margin-top:3px}
+.sessbar .clientname{color:#fff}
+.sessbar .crumb{margin-bottom:4px}
+.sessbar .crumb a{color:#CFCACB;text-decoration:none;font-size:12.5px}
+.sessbar .crumb a:hover{color:#fff}
+.sessbar .btn.o{background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
+.sessbar .btn.o:hover{background:rgba(255,255,255,.1);border-color:#fff}
+.sessbar .tabs{border-bottom:0;margin:0;gap:6px}
+.sessbar .tabs a{color:#CFCACB;text-transform:uppercase;letter-spacing:.7px;font-size:12.5px;font-weight:700;padding:12px 14px;border-bottom:3px solid transparent;margin-bottom:0}
+.sessbar .tabs a:hover{color:#fff}
+.sessbar .tabs a.on{color:#fff;border-bottom-color:var(--lime)}
+.tabs a.on{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* sessions page: yellow band with the certificate search */
+.sunband{background:var(--sun);border-radius:12px;padding:20px 22px 22px;margin:0 0 28px}
+.sunband h2{font-size:22px;margin:0 0 12px}
+.sunband .pagesearch{margin:0}
+.sunband .searchbox input[type=search]{border-color:transparent;border-radius:999px}
+.sectitle{font-family:var(--serif);font-size:20px;color:var(--ink)}
+.ev .thumb{background:var(--soft);border-bottom:0}
+.ev .stats{border-top:1px solid var(--line)}
+.ev .stats b{font-family:var(--serif)}
+th{background:var(--soft);color:var(--ink);font-weight:700;font-size:11.5px;letter-spacing:.5px;text-transform:uppercase}
+.samples{background:#FFF3D6}
+
+/* QR poster, phone pages */
+.poster .ev-name,.poster .link{color:#CFCACB}
+.poster h2{font-family:var(--serif)}
+.poster .code{background:var(--navy2)}
+.pub .top{background:var(--sun);color:var(--ink)}
+.pub .top h1{font-size:28px}
+.pub .top .k{opacity:1}
+.pub .top .d{opacity:.75}
+.pub .box{border-radius:16px;box-shadow:0 10px 30px rgba(12,10,12,.08)}
+.pub .toplogo{box-shadow:none}
+.plain h1,.plain h2{font-family:var(--serif)}
+
+@media (max-width:900px){
+  .side{border-right:0;border-bottom:1px solid var(--line);padding:10px 12px}
+  .orglogo{border-bottom:0;padding:0;margin:0 8px 0 0}
+  .nav a{border-bottom:0;padding:8px 12px;border-radius:999px}
+  .nav a.on{box-shadow:none}
+  .sidefoot .nav{border-top:0}.sidefoot form{padding:0}
+  .sessbar{margin:-20px -16px 20px;padding:16px 16px 0}
+  .sessbar .tabs{overflow-x:auto;flex-wrap:nowrap}
+}
+@media print{.sessbar{display:none!important}}
