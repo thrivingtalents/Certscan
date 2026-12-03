@@ -1,0 +1,61 @@
+# Deploys certqr-firebase/ to Firebase (Cloud Run + Hosting) whenever it changes on main.
+# Changes to the Render app at the top of the repository don't trigger it.
+# Run it by hand: GitHub → Actions → "Deploy CertQR to Firebase" → Run workflow.
+#
+# Google Cloud trusts this workflow through Workload Identity Federation (no stored key);
+# set up once with certqr-firebase/tools/setup-github-deploy.ps1.
+name: Deploy CertQR to Firebase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "certqr-firebase/**"
+      - ".github/workflows/deploy-firebase.yml"
+  workflow_dispatch:
+
+# one deploy at a time; a newer push waits instead of cutting a running deploy short
+concurrency:
+  group: deploy-firebase
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write   # lets the job sign in to Google Cloud
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: certqr-firebase
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: certqr-firebase/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run the tests (nothing is deployed if they fail)
+        run: |
+          pip install -r requirements.txt
+          python tests/test_flow.py
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/177345206355/locations/global/workloadIdentityPools/github/providers/certscan
+          service_account: github-deployer@cert-web-a7439.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy to Cloud Run and Firebase Hosting
+        shell: pwsh
+        run: ./deploy-firebase.ps1 -ProjectId cert-web-a7439 -SkipSetup

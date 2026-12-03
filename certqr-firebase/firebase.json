@@ -1,0 +1,19 @@
+{
+  "hosting": {
+    "public": "public",
+    "predeploy": ["python tools/build_public.py"],
+    "ignore": ["firebase.json", "**/.*"],
+    "headers": [
+      {
+        "source": "/static/**",
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": { "serviceId": "certqr", "region": "asia-southeast1" }
+      }
+    ]
+  }
+}

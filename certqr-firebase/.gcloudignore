@@ -1,0 +1,16 @@
+# Files left out of the Cloud Run build. A leading "/" means "only at the top of this folder":
+# without it, "public/" would also drop templates/public/ (the participant pages).
+/.gcloudignore
+/.git/
+/.gitignore
+/.venv/
+__pycache__/
+*.pyc
+/.env
+/data/
+/public/
+/tests/
+/firebase.json
+/.firebaserc
+/.firebase/
+/deploy-firebase.ps1

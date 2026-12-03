@@ -1,0 +1,9 @@
+{% extends "public/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page %}
+<div class="plain">
+  <div class="plainlogo"><img src="{{ url_for('static', filename='brand/logo.png') }}" alt="Thriving Talents"></div>
+  <div class="card pad"><h2 style="margin-bottom:8px">{{ title }}</h2><p class="muted">{{ message }}</p>
+  </div>
+</div>
+{% endblock %}
