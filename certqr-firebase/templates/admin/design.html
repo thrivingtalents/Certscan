@@ -8,28 +8,45 @@
 <input type="hidden" name="name_x" id="name_x" value="{{ ev.name_x }}">
 <input type="hidden" name="name_y" id="name_y" value="{{ ev.name_y }}">
 <input type="hidden" name="name_w" id="name_w" value="{{ ev.name_w }}">
+<ol class="dsteps">
+  <li><button type="button" class="dstep" data-step="1"><i>1</i><span><b>Place the name</b><small>Drag the box on the certificate</small></span></button></li>
+  <li><button type="button" class="dstep" data-step="2"><i>2</i><span><b>Style the name</b><small>Pick the font, size and colour</small></span></button></li>
+  <li><button type="button" class="dstep" data-step="3"><i>3</i><span><b>Check and save</b><small>Preview the PDF, then save</small></span></button></li>
+</ol>
 <div class="editor">
-  <div class="stage">
+  <div class="stage" id="step1">
+    <div class="stagehead">
+      <h2 class="stephead"><i>1</i>Place the name</h2>
+      <div class="tryname">
+        <label for="sample">Preview with</label>
+        <input type="text" id="sample" value="Nur Aisyah binti Rahman">
+        <button type="button" class="chip" data-name="Tan Wei Ming">Short name</button>
+        <button type="button" class="chip" data-name="Muhammad Aiman Hakimi bin Abdul Rahman Shah">Long name</button>
+      </div>
+    </div>
     <div class="canvas" id="canvas">
       <img id="tpl" src="{{ url_for('admin_template_png', event_id=ev.id) }}" alt="Certificate template" draggable="false">
       <div class="guide" id="guide"></div>
       <div class="namebox" id="box" tabindex="0" aria-label="Name position. Drag, or use arrow keys.">
         <div class="tag">[FULL NAME]</div><span id="txt"></span>
-        <div class="h l" data-h="l"></div><div class="h r" data-h="r"></div>
+        <div class="h l" data-h="l" title="Drag to make the name area wider or narrower"></div><div class="h r" data-h="r" title="Drag to make the name area wider or narrower"></div>
+        <div class="draghint" id="dragHint" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+          Drag me to where the name goes
+        </div>
       </div>
     </div>
-    <p class="hint" style="margin-top:12px">Drag the box to where the name should appear. Drag the side handles to set the maximum width; names too long for one line move onto two, staying centred on the same spot. Arrow keys nudge it.</p>
-  </div>
-  <div class="card panel">
-    <div class="sec saveactions">
-      <button class="btn" type="submit">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Save certificate</button>
-      <button class="btn o" type="button" id="pdfBtn">Preview PDF</button>
-      <button class="btn o" type="submit" onclick="document.getElementById('then').value='qr'">Save and get QR code</button>
+    <div class="stagetools">
+      <button type="button" class="btn sm o" id="centreBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 8l-3 4 3 4M19 8l3 4-3 4"/></svg>Centre on the page</button>
+      <button type="button" class="btn sm o" id="resetBtn" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Undo changes</button>
+      <p class="hint">Pull the <b>side handles</b> to set how wide the name can be. Long names move onto two lines and stay centred. Arrow keys nudge the box.</p>
     </div>
+  </div>
+  <div class="card panel" id="step2">
     <div class="sec">
-      <label class="lbl" for="sample">Try a name</label>
-      <input type="text" id="sample" value="Nur Aisyah binti Rahman">
+      <h2 class="stephead"><i>2</i>Style the name</h2>
     </div>
     <div class="sec">
       <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:6px">
@@ -54,17 +71,27 @@
         {% endfor %}
       </div>
       <div class="hint"><a href="{{ url_for('admin_fonts') }}">Upload your own font</a></div>
-      <div class="row" style="margin-top:14px;flex-wrap:nowrap">
-        <div style="flex:1"><label class="lbl" for="size">Size</label><input type="range" name="name_size" id="size" min="0.02" max="0.16" step="0.001" value="{{ ev.name_size }}"></div>
-        <div><label class="lbl" for="color">Colour</label><input type="color" name="name_color" id="color" value="{{ ev.name_color }}"></div>
+    </div>
+    <div class="sec">
+      <div class="lbl">Text size <span class="lblval" id="sizeVal"></span></div>
+      <div class="sizerow">
+        <button type="button" class="stepbtn" id="sizeDown" aria-label="Smaller">A&minus;</button>
+        <input type="range" name="name_size" id="size" min="0.02" max="0.16" step="0.001" value="{{ ev.name_size }}" aria-label="Text size">
+        <button type="button" class="stepbtn big" id="sizeUp" aria-label="Bigger">A+</button>
+      </div>
+      <label class="lbl" for="color" style="margin-top:16px">Colour</label>
+      <div class="colorrow">
+        <input type="color" name="name_color" id="color" value="{{ ev.name_color }}">
+        <span class="mono" id="colorVal">{{ ev.name_color }}</span>
+        <span class="hint" style="margin:0">Click the square to pick a colour.</span>
       </div>
     </div>
     <div class="sec">
-      <label class="lbl">Alignment</label>
-      <div class="seg">
-        {% for v, l in [('left','Left'),('center','Centre'),('right','Right')] %}<label><input type="radio" name="name_align" value="{{ v }}" {{ 'checked' if ev.name_align == v }}><span>{{ l }}</span></label>{% endfor %}
+      <span class="lbl">Line up the name</span>
+      <div class="seg iconseg">
+        {% for v, l, icon in [('left','Left','M4 6h16M4 10h10M4 14h16M4 18h10'),('center','Centre','M4 6h16M7 10h10M4 14h16M7 18h10'),('right','Right','M4 6h16M10 10h10M4 14h16M10 18h10')] %}<label><input type="radio" name="name_align" value="{{ v }}" {{ 'checked' if ev.name_align == v }}><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="{{ icon }}"/></svg>{{ l }}</span></label>{% endfor %}
       </div>
-      <label class="lbl" style="margin-top:14px">Letter case</label>
+      <span class="lbl" style="margin-top:16px">Letter case</span>
       <div class="seg">
         {% for v, l in [('as_typed','As typed'),('title','Title Case'),('upper','CAPS')] %}<label><input type="radio" name="name_case" value="{{ v }}" {{ 'checked' if ev.name_case == v }}><span>{{ l }}</span></label>{% endfor %}
       </div>
@@ -72,11 +99,21 @@
     </div>
   </div>
 </div>
+<div class="savebar" id="step3">
+  <h2 class="stephead"><i>3</i>Check and save</h2>
+  <span class="savestate" id="saveState" aria-live="polite">All changes saved</span>
+  <div class="spacer"></div>
+  <button class="btn o" type="button" id="pdfBtn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview PDF</button>
+  <button class="btn o" type="submit" onclick="document.getElementById('then').value='qr'">Save and get QR code</button>
+  <button class="btn" type="submit">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Save certificate</button>
+</div>
 </form>
 {% endblock %}
 {% block scripts %}
 <style>{% for group, items in font_choices if group == "Uploaded" %}{% for key, label, css in items %}
 @font-face{font-family:"{{ css }}";src:url({{ url_for('admin_font_file', key=key) }})}{% endfor %}{% endfor %}</style>
 <script>window.PDF_URL = "{{ url_for('admin_sample', event_id=ev.id) }}";</script>
-<script src="{{ url_for('static', filename='editor.js') }}"></script>
+<script src="{{ asset('editor.js') }}"></script>
 {% endblock %}

@@ -219,6 +219,22 @@ def create_app(overrides=None):
     app.jinja_env.globals["csrf_token"] = csrf_token
     app.jinja_env.globals["app_name"] = app.config["APP_NAME"]
     app.jinja_env.globals["base_url"] = app.config["BASE_URL"]
+
+    asset_versions = {}
+
+    def asset(filename):
+        """Address of a file in static/ with a stamp of its contents. Browsers may keep a copy of a static file
+        for 5 minutes, so without the stamp a new look or script only showed up that long after a deploy."""
+        if filename not in asset_versions:
+            try:
+                data_ = (Path(app.static_folder) / filename).read_bytes()
+                asset_versions[filename] = hashlib.sha1(data_).hexdigest()[:10]
+            except OSError:
+                asset_versions[filename] = ""
+        v = asset_versions[filename]
+        return url_for("static", filename=filename, v=v) if v else url_for("static", filename=filename)
+
+    app.jinja_env.globals["asset"] = asset
     render.UPLOAD_FONT_DIR = data / "fonts"
     font_dir = data / "fonts"
 

@@ -7,6 +7,23 @@
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const radio = (n) => (document.querySelector(`input[name="${n}"]:checked`) || {}).value;
 
+  // what the page was saved with, to tell the admin when there are unsaved changes
+  const saveState = $("saveState"), resetBtn = $("resetBtn"), sizeVal = $("sizeVal"), colorVal = $("colorVal");
+  const designNow = () => [st.x.toFixed(4), st.y.toFixed(4), st.w.toFixed(4), (+size.value).toFixed(3),
+    color.value.toLowerCase(), font.value, radio("name_align"), radio("name_case")].join("|");
+  const savedState = designNow();
+  const savedVals = { x: st.x, y: st.y, w: st.w, size: size.value, color: color.value, font: font.value,
+    align: radio("name_align"), cas: radio("name_case") };
+  const sizeWord = (v) => v < 0.045 ? "Small" : v < 0.075 ? "Medium" : v < 0.11 ? "Large" : "Extra large";
+  function showState() {
+    const dirty = designNow() !== savedState;
+    saveState.textContent = dirty ? "You have unsaved changes" : "All changes saved";
+    saveState.classList.toggle("dirty", dirty);
+    resetBtn.disabled = !dirty;
+    sizeVal.textContent = sizeWord(+size.value);
+    colorVal.textContent = color.value.toUpperCase();
+  }
+
   const small = new Set(["bin", "binti", "bt", "bte", "a/l", "a/p", "van", "von", "de", "da", "al"]);
   function applyCase(s, c) {
     s = s.replace(/\s+/g, " ").trim();
@@ -55,6 +72,7 @@
     txt.style.fontSize = fs + "px";
     txt.textContent = lines.join("\n");
     fx.value = st.x.toFixed(4); fy.value = st.y.toFixed(4); fw.value = st.w.toFixed(4);
+    showState();
   }
 
   let drag = null;
@@ -161,4 +179,69 @@
     });
     window.open(window.PDF_URL + "?" + q.toString(), "_blank");
   });
+
+  // ---------------------------------------------------------------- help for first-time users
+  const steps = [...document.querySelectorAll(".dstep")];
+  const setStep = (n) => steps.forEach(b => b.classList.toggle("on", b.dataset.step === String(n)));
+  setStep(1);
+  steps.forEach(b => b.addEventListener("click", () => {
+    const n = b.dataset.step;
+    setStep(n);
+    $("step" + n).scrollIntoView({ behavior: "smooth", block: "center" });
+    if (n === "1") box.focus({ preventScroll: true });
+    if (n === "3") $("pdfBtn").focus({ preventScroll: true });
+  }));
+  box.addEventListener("pointerdown", () => setStep(1));
+  box.addEventListener("keydown", () => setStep(1));
+  $("step2").addEventListener("input", () => setStep(2));
+  $("step2").addEventListener("click", () => setStep(2));
+  $("step3").addEventListener("focusin", () => setStep(3));
+
+  // a hint on the name box until the admin has moved it once
+  const hint = $("dragHint");
+  let hintSeen = false;
+  try { hintSeen = localStorage.getItem("certqr-drag-hint") === "1"; } catch (e) { /* storage blocked */ }
+  hint.hidden = hintSeen;
+  const hideHint = () => {
+    hint.hidden = true;
+    try { localStorage.setItem("certqr-drag-hint", "1"); } catch (e) { /* storage blocked */ }
+  };
+  box.addEventListener("pointerdown", hideHint);
+  box.addEventListener("keydown", hideHint);
+
+  // sample names: one short, one long enough to go onto two lines
+  document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+    sample.value = c.dataset.name;
+    sample.dispatchEvent(new Event("input"));
+  }));
+
+  $("centreBtn").addEventListener("click", () => {
+    st.x = 0.5;
+    layout();
+    guide.style.display = "block";
+    setTimeout(() => { if (!drag) guide.style.display = "none"; }, 900);
+  });
+
+  const nudgeSize = (d) => {
+    size.value = clamp(+size.value + d, +size.min, +size.max);
+    size.dispatchEvent(new Event("input"));
+  };
+  $("sizeDown").addEventListener("click", () => nudgeSize(-0.004));
+  $("sizeUp").addEventListener("click", () => nudgeSize(0.004));
+
+  resetBtn.addEventListener("click", () => {
+    st.x = savedVals.x; st.y = savedVals.y; st.w = savedVals.w;
+    size.value = savedVals.size; color.value = savedVals.color; font.value = savedVals.font;
+    document.querySelectorAll('input[name="name_align"]').forEach(r => { r.checked = r.value === savedVals.align; });
+    document.querySelectorAll('input[name="name_case"]').forEach(r => { r.checked = r.value === savedVals.cas; });
+    markFont(); showSample(); layout();
+  });
+
+  // ask before leaving the page with unsaved changes
+  let submitting = false;
+  $("designForm").addEventListener("submit", () => { submitting = true; });
+  window.addEventListener("beforeunload", (e) => {
+    if (!submitting && designNow() !== savedState) { e.preventDefault(); e.returnValue = ""; }
+  });
+  showState();
 })();

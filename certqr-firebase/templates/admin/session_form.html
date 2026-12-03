@@ -107,5 +107,5 @@ window.DONE_SAMPLES = {{ done_samples|tojson }};
 window.PICTURE_UPLOAD = {{ url_for('admin_email_picture_upload')|tojson }};
 window.PICTURE_URL = {{ url_for('admin_email_picture', key='KEY')|tojson }};
 </script>
-<script src="{{ url_for('static', filename='session_form.js') }}"></script>
+<script src="{{ asset('session_form.js') }}"></script>
 {% endblock %}
