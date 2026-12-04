@@ -365,23 +365,64 @@ def pdf_to_jpeg(pdf_bytes, width=1000):
 
 # ---------------------------------------------------------------- QR codes
 
+QR_LOGO = Path(__file__).resolve().parent / "static" / "brand" / "logo.png"
+QR_LOGO_WIDTH = 0.40   # share of the code's width taken by the white box with the logo
+_qr_logo_cache = {}
+
+
 def qr_matrix(data):
-    w = QrCodeWidget(data, barLevel="M")
+    # level H: up to 30% of the code can be covered and it still scans, which leaves room for the logo
+    w = QrCodeWidget(data, barLevel="H")
     w.qr.make()
     return [[bool(v) for v in row] for row in w.qr.modules]
+
+
+def _qr_logo():
+    """The logo as RGBA, cropped to its visible part, and as a base64 PNG for the SVG."""
+    if "img" not in _qr_logo_cache:
+        import base64
+        img = Image.open(QR_LOGO).convert("RGBA")
+        img = img.crop(img.getbbox() or (0, 0, img.width, img.height))
+        buf = io.BytesIO()
+        img.save(buf, "PNG", optimize=True)
+        _qr_logo_cache["img"] = img
+        _qr_logo_cache["b64"] = base64.b64encode(buf.getvalue()).decode("ascii")
+    return _qr_logo_cache["img"], _qr_logo_cache["b64"]
+
+
+def _qr_logo_box(n):
+    """(x, y, w, h) in modules: a box in the middle of an n x n code, wide enough for the logo with a
+    margin, and centred exactly on the grid. Modules under it are left out."""
+    img, _ = _qr_logo()
+    bw = max(7, round(n * QR_LOGO_WIDTH))
+    if (n - bw) % 2:
+        bw += 1
+    bh = round((bw - 2) * img.height / img.width) + 2
+    if (n - bh) % 2:
+        bh += 1
+    return (n - bw) // 2, (n - bh) // 2, bw, bh
 
 
 def qr_png(data, box=16, border=4, fg=(3, 25, 102), bg=(255, 255, 255)):
     m = qr_matrix(data)
     n = len(m)
+    lx, ly, lw, lh = _qr_logo_box(n)
     size = (n + border * 2) * box
     img = Image.new("RGB", (size, size), bg)
     draw = ImageDraw.Draw(img)
     for r, row in enumerate(m):
         for col, dark in enumerate(row):
-            if dark:
+            if dark and not (lx <= col < lx + lw and ly <= r < ly + lh):
                 x0, y0 = (col + border) * box, (r + border) * box
                 draw.rectangle([x0, y0, x0 + box - 1, y0 + box - 1], fill=fg)
+    logo, _ = _qr_logo()
+    pad = box  # one module of white around the logo
+    room_w, room_h = lw * box - 2 * pad, lh * box - 2 * pad
+    scale = min(room_w / logo.width, room_h / logo.height)
+    pic = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.LANCZOS)
+    px = (lx + border) * box + (lw * box - pic.width) // 2
+    py = (ly + border) * box + (lh * box - pic.height) // 2
+    img.paste(pic, (px, py), pic)
     out = io.BytesIO()
     img.save(out, "PNG", optimize=True)
     return out.getvalue()
@@ -389,7 +430,14 @@ def qr_png(data, box=16, border=4, fg=(3, 25, 102), bg=(255, 255, 255)):
 
 def qr_svg(data, border=4, fg="#031966"):
     m = qr_matrix(data)
-    n = len(m) + border * 2
-    d = "".join(f"M{c + border} {r + border}h1v1h-1z" for r, row in enumerate(m) for c, v in enumerate(row) if v)
+    n0 = len(m)
+    lx, ly, lw, lh = _qr_logo_box(n0)
+    n = n0 + border * 2
+    d = "".join(f"M{c + border} {r + border}h1v1h-1z" for r, row in enumerate(m) for c, v in enumerate(row)
+                if v and not (lx <= c < lx + lw and ly <= r < ly + lh))
+    _, b64 = _qr_logo()
+    x, y = lx + border, ly + border
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges">'
-            f'<rect width="{n}" height="{n}" fill="#fff"/><path d="{d}" fill="{fg}"/></svg>')
+            f'<rect width="{n}" height="{n}" fill="#fff"/><path d="{d}" fill="{fg}"/>'
+            f'<image x="{x + 1}" y="{y + 1}" width="{lw - 2}" height="{lh - 2}" preserveAspectRatio="xMidYMid meet" '
+            f'href="data:image/png;base64,{b64}"/></svg>')

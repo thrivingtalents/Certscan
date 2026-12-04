@@ -8,20 +8,22 @@
 <input type="hidden" name="name_x" id="name_x" value="{{ ev.name_x }}">
 <input type="hidden" name="name_y" id="name_y" value="{{ ev.name_y }}">
 <input type="hidden" name="name_w" id="name_w" value="{{ ev.name_w }}">
-<ol class="dsteps">
-  <li><button type="button" class="dstep" data-step="1"><i>1</i><span><b>Place the name</b><small>Drag the box on the certificate</small></span></button></li>
-  <li><button type="button" class="dstep" data-step="2"><i>2</i><span><b>Style the name</b><small>Pick the font, size and colour</small></span></button></li>
-  <li><button type="button" class="dstep" data-step="3"><i>3</i><span><b>Check and save</b><small>Preview the PDF, then save</small></span></button></li>
-</ol>
+<div class="savebar">
+  <span class="savestate" id="saveState" aria-live="polite">All changes saved</span>
+  <div class="spacer"></div>
+  <button class="btn o" type="button" id="pdfBtn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview PDF</button>
+  <button class="btn o" type="submit" onclick="document.getElementById('then').value='qr'">Save and get QR code</button>
+  <button class="btn" type="submit">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Save certificate</button>
+</div>
 <div class="editor">
-  <div class="stage" id="step1">
-    <div class="stagehead">
-      <h2 class="stephead"><i>1</i>Place the name</h2>
-      <div class="tryname">
-        <label for="sample">Preview with</label>
-        <input type="text" id="sample" value="Nur Aisyah binti Rahman">
-        <button type="button" class="chip" data-name="Tan Wei Ming">Short name</button>
-        <button type="button" class="chip" data-name="Muhammad Aiman Hakimi bin Abdul Rahman Shah">Long name</button>
+  <div class="stage">
+    <div class="namefield">
+      <label for="sample">Enter a name to see it on the certificate</label>
+      <div class="nameinput">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        <input type="text" id="sample" value="Nur Aisyah binti Rahman" placeholder="Type a participant's name" autocomplete="off" spellcheck="false">
       </div>
     </div>
     <div class="canvas" id="canvas">
@@ -44,9 +46,9 @@
       <p class="hint">Pull the <b>side handles</b> to set how wide the name can be. Long names move onto two lines and stay centred. Arrow keys nudge the box.</p>
     </div>
   </div>
-  <div class="card panel" id="step2">
+  <div class="card panel">
     <div class="sec">
-      <h2 class="stephead"><i>2</i>Style the name</h2>
+      <h2 style="margin:0">Style the name</h2>
     </div>
     <div class="sec">
       <div class="row" style="justify-content:space-between;align-items:baseline;margin-bottom:6px">
@@ -98,16 +100,6 @@
       <p class="hint">Title Case fixes “nur aisyah BINTI rahman” into “Nur Aisyah binti Rahman”.</p>
     </div>
   </div>
-</div>
-<div class="savebar" id="step3">
-  <h2 class="stephead"><i>3</i>Check and save</h2>
-  <span class="savestate" id="saveState" aria-live="polite">All changes saved</span>
-  <div class="spacer"></div>
-  <button class="btn o" type="button" id="pdfBtn">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview PDF</button>
-  <button class="btn o" type="submit" onclick="document.getElementById('then').value='qr'">Save and get QR code</button>
-  <button class="btn" type="submit">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>Save certificate</button>
 </div>
 </form>
 {% endblock %}
