@@ -489,6 +489,7 @@ def test_upgrade_old_database():
         assert not {r["name"]: r for r in conn.execute("PRAGMA table_info(participants)")}["email"]["notnull"]
         assert tuple(conn.execute("SELECT full_name, email_status FROM participants").fetchone()) == ("Old Person", "sent")
         assert conn.execute("SELECT done_show_download FROM events").fetchone()[0] == 1
+        assert conn.execute("SELECT name_layout FROM participants").fetchone()[0] is None  # column added
         indexes = {r["name"] for r in conn.execute("PRAGMA index_list(participants)")}
         assert {"idx_participants_event", "idx_participants_mail"} <= indexes
         conn.execute("INSERT INTO participants (event_id, full_name, cert_code, token, created_at) "
@@ -843,6 +844,98 @@ def test_mail_queue_reuses_connection():
         fake.stop()
 
 
+def test_person_layout():
+    """One participant can have their own name layout; everyone else keeps the session design."""
+    import time
+    import app as app_module
+    app_module.limiter.hits.clear()  # the login limiter is shared by every test in this process
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        app = make_app(tmp)
+        admin, ev_id = logged_in_with_session(app, "Layout Session")
+        url = f"/admin/sessions/{ev_id}/import"
+        t = csrf(admin, url)
+        csv = "Name,Email\nAlpha Person,alpha@example.com\nBravo Person,\n"
+        admin.post(url, data={"csrf_token": t, "send_email": "1", "file": (io.BytesIO(csv.encode()), "n.csv")},
+                   content_type="multipart/form-data")
+        drain(app)
+        conn = connect(Path(tmp) / "certqr.db")
+        ids = {r["full_name"]: r["id"] for r in conn.execute("SELECT id, full_name FROM participants")}
+        conn.close()
+        a, b = ids["Alpha Person"], ids["Bravo Person"]
+        sent_before = len(list((Path(tmp) / "outbox").glob("*.eml")))
+
+        # the editor for one person: their name, a save for them only, no session-wide buttons
+        page = admin.get(f"/admin/participants/{a}/design").get_data(as_text=True)
+        assert "Certificate for Alpha Person" in page and 'value="Alpha Person" readonly' in page
+        assert "Save for this person only" in page and "Save and get QR code" not in page
+        assert "Use session design" not in page  # nothing to go back from yet
+        assert "Email it to alpha@example.com again" in page
+        assert "Use session design" not in admin.get(f"/admin/participants/{b}/design").get_data(as_text=True)
+        assert "Email it to" not in admin.get(f"/admin/participants/{b}/design").get_data(as_text=True)
+
+        lay = {"name_x": "0.3", "name_y": "0.6", "name_w": "0.4", "name_size": "0.05", "name_font": "great-vibes",
+               "name_color": "#031966", "name_align": "left", "name_case": "upper"}
+        t = csrf(admin, f"/admin/participants/{a}/design")
+        r = admin.post(f"/admin/participants/{a}/design", data={"csrf_token": t, **lay})
+        assert r.status_code == 302 and r.headers["Location"].endswith(f"/admin/participants/{a}/design")
+        assert drain(app) == 0  # saved straight away; not emailed unless ticked
+        page = admin.get(f"/admin/participants/{a}/design").get_data(as_text=True)
+        assert 'value="0.3"' in page and 'value="0.4"' in page and "Use session design" in page
+        assert 'value="great-vibes" data-css="CQ Great Vibes" selected' in page
+
+        def fonts(pid):
+            return pdf_fonts(admin.get(f"/admin/participants/{pid}/pdf").data)
+        assert any("GreatVibes" in f for f in fonts(a)) and any("Poppins" in f for f in fonts(b))
+        text = PdfReader(io.BytesIO(admin.get(f"/admin/participants/{a}/pdf").data)).pages[0].extract_text()
+        assert "ALPHA PERSON" in text  # their own letter case
+
+        # marked on the participants list, and counted on the session's design page
+        people = admin.get(f"/admin/sessions/{ev_id}/participants").get_data(as_text=True)
+        assert people.count(">Custom layout</a>") == 1
+        assert f'href="/admin/participants/{b}/design"' in people
+        assert "1 participant has their own name layout" in admin.get(f"/admin/sessions/{ev_id}/design").get_data(as_text=True)
+
+        # one PDF for everyone: each page in its own person's layout
+        pages = PdfReader(io.BytesIO(admin.get(f"/admin/sessions/{ev_id}/certificates.pdf").data)).pages
+        assert len(pages) == 2  # ordered by name: Alpha, Bravo
+        assert "ALPHA PERSON" in pages[0].extract_text()  # Alpha's own letter case
+        assert "Bravo Person" in pages[1].extract_text() and "BRAVO" not in pages[1].extract_text()
+
+        # a later session design change moves Bravo but not Alpha
+        time.sleep(1.1)
+        t = csrf(admin, f"/admin/sessions/{ev_id}/design")
+        admin.post(f"/admin/sessions/{ev_id}/design", data={"csrf_token": t, **lay, "name_font": "montserrat-bold",
+                                                            "name_case": "as_typed"})
+        drain(app)
+        assert any("GreatVibes" in f for f in fonts(a)) and any("Montserrat" in f for f in fonts(b))
+        # fixing the spelling keeps their layout
+        t = csrf(admin, f"/admin/sessions/{ev_id}/participants")
+        admin.post(f"/admin/participants/{a}/fix", data={"csrf_token": t, "full_name": "Alpha Persona", "email": "alpha@example.com"})
+        drain(app)
+        assert any("GreatVibes" in f for f in fonts(a))
+        assert "ALPHA PERSONA" in PdfReader(io.BytesIO(admin.get(f"/admin/participants/{a}/pdf").data)).pages[0].extract_text()
+
+        # saving with the box ticked emails the new certificate
+        t = csrf(admin, f"/admin/participants/{a}/design")
+        admin.post(f"/admin/participants/{a}/design", data={"csrf_token": t, **lay, "name_size": "0.06", "resend": "1"})
+        drain(app)
+        emls = sorted((Path(tmp) / "outbox").glob("*.eml"), key=lambda f: f.stat().st_mtime)
+        assert len(emls) > sent_before
+        att = BytesParser(policy=policy.default).parsebytes(emls[-1].read_bytes())
+        assert any("GreatVibes" in f for f in pdf_fonts(next(att.iter_attachments()).get_content()))
+
+        # back to the session design
+        t = csrf(admin, f"/admin/participants/{a}/design")
+        r = admin.post(f"/admin/participants/{a}/design", data={"csrf_token": t, **lay, "action": "reset"})
+        assert r.headers["Location"].endswith(f"/admin/sessions/{ev_id}/participants")
+        assert any("Montserrat" in f for f in fonts(a)) and not any("GreatVibes" in f for f in fonts(a))
+        conn = connect(Path(tmp) / "certqr.db")
+        assert conn.execute("SELECT name_layout FROM participants WHERE id=?", (a,)).fetchone()[0] is None
+        conn.close()
+        assert ">Custom layout</a>" not in admin.get(f"/admin/sessions/{ev_id}/participants").get_data(as_text=True)
+        print("person layout checks passed")
+
+
 if __name__ == "__main__":
     test_mail_queue_reuses_connection()
     test_client_search_qr_and_email_extras()
@@ -855,3 +948,4 @@ if __name__ == "__main__":
     test_fonts()
     test_resend_uses_current_design()
     test_combined_pdf_with_pdf_design()
+    test_person_layout()

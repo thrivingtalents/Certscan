@@ -58,7 +58,8 @@ CREATE TABLE IF NOT EXISTS participants (
     email_attempts  INTEGER NOT NULL DEFAULT 0,
     email_error     TEXT,
     email_sent_at   TEXT,
-    next_attempt_at TEXT                               -- one email may register any number of times
+    next_attempt_at TEXT,                              -- one email may register any number of times
+    name_layout     TEXT                               -- JSON: this person's own name position/style; empty = the session's
 );
 
 -- fonts uploaded in the admin panel; the file is <key>.ttf in DATA_DIR/fonts
@@ -141,6 +142,8 @@ def migrate(conn):
         conn.executescript(SCHEMA)  # recreate the indexes that went with the old table
     elif "pdf_claimed_at" not in cols:
         conn.execute("ALTER TABLE participants ADD COLUMN pdf_claimed_at TEXT")
+    if "name_layout" not in {r["name"] for r in conn.execute("PRAGMA table_info(participants)")}:
+        conn.execute("ALTER TABLE participants ADD COLUMN name_layout TEXT")
 
 
 def init_db(app):

@@ -7,6 +7,7 @@ import csv
 import hashlib
 import hmac
 import io
+import json
 import logging
 import mimetypes
 import os
@@ -627,6 +628,22 @@ def create_app(overrides=None):
     def admin_edit(event_id):
         return session_form(event_by_id(event_id))
 
+    def layout_from_form(f):
+        """The name layout posted by the design editor, checked and with safe defaults."""
+        return {
+            "name_x": fnum(f.get("name_x"), .5, 0, 1), "name_y": fnum(f.get("name_y"), .5, 0, 1),
+            "name_w": fnum(f.get("name_w"), .6, .05, 1), "name_size": fnum(f.get("name_size"), .07, .01, .3),
+            "name_font": f.get("name_font") if render.font_path(f.get("name_font")) else render.DEFAULT_FONT,
+            "name_color": f.get("name_color") if HEX_RE.match(f.get("name_color", "")) else "#1E2A4A",
+            "name_align": f.get("name_align") if f.get("name_align") in ("left", "center", "right") else "center",
+            "name_case": f.get("name_case") if f.get("name_case") in ("as_typed", "upper", "title") else "as_typed",
+        }
+
+    def design_page(ev, **extra):
+        return render_template("admin/design.html", ev=ev, font_choices=font_choices(),
+                               default_font=render.DEFAULT_FONT, default_label=render.FONTS[render.DEFAULT_FONT][0],
+                               **extra)
+
     @app.route("/admin/sessions/<int:event_id>/design", methods=["GET", "POST"])
     @admin_required
     def admin_design(event_id):
@@ -636,15 +653,10 @@ def create_app(overrides=None):
             return redirect(url_for("admin_edit", event_id=event_id))
         if request.method == "POST":
             f = request.form
-            font = f.get("name_font") if render.font_path(f.get("name_font")) else render.DEFAULT_FONT
-            color = f.get("name_color") if HEX_RE.match(f.get("name_color", "")) else "#1E2A4A"
-            align = f.get("name_align") if f.get("name_align") in ("left", "center", "right") else "center"
-            case = f.get("name_case") if f.get("name_case") in ("as_typed", "upper", "title") else "as_typed"
+            lay = layout_from_form(f)
             get_db().execute(
-                "UPDATE events SET name_x=?, name_y=?, name_w=?, name_size=?, name_font=?, name_color=?, "
-                "name_align=?, name_case=?, design_updated_at=? WHERE id=?",
-                (fnum(f.get("name_x"), .5, 0, 1), fnum(f.get("name_y"), .5, 0, 1), fnum(f.get("name_w"), .6, .05, 1),
-                 fnum(f.get("name_size"), .07, .01, .3), font, color, align, case, now_iso(), event_id))
+                f"UPDATE events SET {', '.join(k + '=?' for k in render.LAYOUT_KEYS)}, design_updated_at=? WHERE id=?",
+                [lay[k] for k in render.LAYOUT_KEYS] + [now_iso(), event_id])
             remade = remake_certificates(get_db(), event_id)
             get_db().commit()
             wake_mailer()
@@ -653,8 +665,43 @@ def create_app(overrides=None):
             if f.get("then") == "qr":
                 return redirect(url_for("admin_qr", event_id=event_id))
             return redirect(url_for("admin_design", event_id=event_id))
-        return render_template("admin/design.html", ev=ev, font_choices=font_choices(),
-                               default_font=render.DEFAULT_FONT, default_label=render.FONTS[render.DEFAULT_FONT][0])
+        custom = get_db().execute("SELECT COUNT(*) FROM participants WHERE event_id=? AND name_layout IS NOT NULL",
+                                  (event_id,)).fetchone()[0]
+        return design_page(ev, custom_count=custom)
+
+    @app.route("/admin/participants/<int:pid>/design", methods=["GET", "POST"])
+    @admin_required
+    def admin_person_design(pid):
+        """One participant's own name position and style, for a certificate that needs its own arrangement.
+        Everyone else keeps following the session's design."""
+        p = participant_or_404(pid)
+        ev = event_by_id(p["event_id"])
+        if not ev["template_file"]:
+            flash("Upload a certificate design first.", "warn")
+            return redirect(url_for("admin_edit", event_id=ev["id"]))
+        if request.method == "POST":
+            f = request.form
+            reset = f.get("action") == "reset"
+            layout = None if reset else json.dumps(layout_from_form(f))
+            db = get_db()
+            pdf_name = p["pdf_file"] or f"{ev['id']}-{p['cert_code']}.pdf"
+            (cert_dir / pdf_name).write_bytes(render.render_certificate(ev, p["full_name"], tpl_dir, layout))
+            resend = bool(p["email"]) and f.get("resend") == "1"
+            db.execute("UPDATE participants SET name_layout=?, pdf_file=?, pdf_claimed_at=NULL WHERE id=?",
+                       (layout, pdf_name, pid))
+            if resend:
+                db.execute("UPDATE participants SET email_status='queued', email_attempts=0, next_attempt_at=NULL, "
+                           "email_error=NULL WHERE id=?", (pid,))
+            db.commit()
+            if resend:
+                wake_mailer()
+            what = (f"{p['full_name']}'s certificate follows the session design again." if reset
+                    else f"Saved {p['full_name']}'s own name layout.")
+            flash(what + (f" Emailing it to {p['email']}." if resend else ""), "ok")
+            if reset:
+                return redirect(url_for("admin_participants", event_id=ev["id"]))
+            return redirect(url_for("admin_person_design", pid=pid))
+        return design_page(render.with_layout(ev, p["name_layout"]), person=p)
 
     @app.get("/admin/sessions/<int:event_id>/template.png")
     @admin_required
@@ -896,7 +943,7 @@ def create_app(overrides=None):
             return redirect(url_for("admin_participants", event_id=ev["id"]))
         db = get_db()
         pdf_name = p["pdf_file"] or f"{ev['id']}-{p['cert_code']}.pdf"
-        (cert_dir / pdf_name).write_bytes(render.render_certificate(ev, name, tpl_dir))
+        (cert_dir / pdf_name).write_bytes(render.render_certificate(ev, name, tpl_dir, p["name_layout"]))
         db.execute("UPDATE participants SET full_name=?, email=?, pdf_file=?, email_status=?, email_attempts=0, "
                    "next_attempt_at=NULL, email_error=NULL WHERE id=?",
                    (name, email, pdf_name, "queued" if email else "none", pid))
@@ -955,7 +1002,8 @@ def create_app(overrides=None):
         if rows is None:
             return redirect(url_for("admin_participants", event_id=event_id))
         out = tempfile.TemporaryFile()
-        render.render_many(ev, [p["full_name"] for p in rows], tpl_dir, out, title=f"Certificates - {ev['name']}")
+        render.render_many(ev, [(p["full_name"], p["name_layout"]) for p in rows], tpl_dir, out,
+                           title=f"Certificates - {ev['name']}")
         out.seek(0)
         return send_file(out, mimetype="application/pdf", as_attachment=True,
                          download_name=f"certificates-{ev['slug']}.pdf")
