@@ -446,6 +446,20 @@ def test_thank_you_page():
         preview = admin.get(f"/admin/sessions/{ev_id}/done-preview").get_data(as_text=True)
         assert "Terima kasih!" in preview and "Well done, Nur" in preview
 
+        # live preview from the form's unsaved values, also for a new session
+        settings = admin.get(edit).get_data(as_text=True)
+        assert 'id="doneTabPreview"' in settings and 'id="doneFrame"' in settings
+        assert 'id="doneTabPreview"' in admin.get("/admin/sessions/new").get_data(as_text=True)
+        live = admin.post("/admin/done-preview", data={"csrf_token": t, "name": "Draft Talk", "done_heading": "Jumpa lagi",
+                          "done_title": "Bye {first_name} from {session}", "done_show_download": "1",
+                          "done_button_label": "Survey", "done_button_url": "https://example.com/s"})
+        live = live.get_data(as_text=True)
+        assert "Jumpa lagi" in live and "Bye Nur from Draft Talk" in live and "Survey" in live
+        assert "Preview with a sample name" in live and "Download PDF" in live
+        empty = admin.post("/admin/done-preview", data={"csrf_token": t}).get_data(as_text=True)
+        assert "Preview with a sample name" in empty  # falls back to the default texts
+        assert app.test_client().post("/admin/done-preview", data={}).status_code in (302, 400)
+
         user = app.test_client()
         t = csrf(user, "/r/leadership-talk")
         user.post("/r/leadership-talk", data={"csrf_token": t, "full_name": "Ali Hassan", "email": "ali@example.com"})

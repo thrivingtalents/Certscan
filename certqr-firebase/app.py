@@ -1119,10 +1119,29 @@ def create_app(overrides=None):
     @admin_required
     def admin_done_preview(event_id):
         """The thank-you page as a participant sees it, with a sample name."""
-        ev = event_by_id(event_id)
+        return done_preview_page(event_by_id(event_id))
+
+    def done_preview_page(ev):
         p = {"full_name": "Nur Aisyah binti Rahman", "email": "aisyah@example.com", "email_status": "sent",
              "cert_code": "", "token": ""}
         return render_template("public/done.html", ev=ev, p=p, texts=done_texts(ev, p["full_name"]), preview=True)
+
+    @app.post("/admin/done-preview")
+    @admin_required
+    def admin_done_preview_live():
+        """The thank-you page from the session form's current (unsaved) values, for the preview on that form."""
+        f = request.form
+        url = (f.get("done_button_url") or "").strip()[:500]
+        label = (f.get("done_button_label") or "").strip()[:60]
+        ev = {"name": (f.get("name") or "").strip() or "Your session", "client_name": (f.get("client_name") or "").strip(),
+              "event_date": (f.get("event_date") or "").strip(),
+              "done_heading": (f.get("done_heading") or "").strip()[:120],
+              "done_title": (f.get("done_title") or "").strip()[:160],
+              "done_message": (f.get("done_message") or "").replace("\r\n", "\n").strip()[:3000],
+              "done_button_label": label, "done_button_url": url if re.match(r"^https?://\S+$", url) else "",
+              "done_show_download": 1 if f.get("done_show_download") else 0,
+              "done_show_view": 1 if f.get("done_show_view") else 0}
+        return done_preview_page(ev)
 
     # ================================================================ admin: fonts
 
