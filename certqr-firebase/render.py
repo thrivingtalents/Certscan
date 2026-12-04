@@ -468,3 +468,192 @@ def qr_svg(data, border=4, fg="#031966"):
             f'<rect width="{n}" height="{n}" fill="#fff"/><path d="{d}" fill="{fg}"/>'
             f'<image x="{x + 1}" y="{y + 1}" width="{lw - 2}" height="{lh - 2}" preserveAspectRatio="xMidYMid meet" '
             f'href="data:image/png;base64,{b64}"/></svg>')
+
+
+# ---------------------------------------------------------------------------- QR poster (PDF) and slide (PowerPoint)
+NAVY, NAVY2, ORANGE = (3, 25, 102), (48, 66, 129), (255, 167, 30)
+POSTER_HEADING = ("Scan to get your", "E-Certificate")
+
+
+def _rgb(c):
+    return tuple(v / 255 for v in c)
+
+
+def _draw_qr(c, data, x, y, size):
+    """The QR code with the logo in the middle, drawn as shapes so it stays sharp at any print size.
+    (x, y) is the bottom-left corner; size the width of the code without a quiet zone."""
+    m = qr_matrix(data)
+    n = len(m)
+    lx, ly, lw, lh = _qr_logo_box(n)
+    mod = size / n
+    c.setFillColorRGB(*_rgb(NAVY))
+    path = c.beginPath()
+    for r, row in enumerate(m):
+        col = 0
+        while col < n:
+            if row[col] and not (lx <= col < lx + lw and ly <= r < ly + lh):
+                start = col
+                while col < n and row[col] and not (lx <= col < lx + lw and ly <= r < ly + lh):
+                    col += 1
+                # a hair taller than a module, so viewers don't show thin lines between rows
+                path.rect(x + start * mod, y + size - (r + 1) * mod - 0.15, (col - start) * mod, mod + 0.15)
+            else:
+                col += 1
+    c.drawPath(path, stroke=0, fill=1, fillMode=1)  # non-zero: the slight overlaps stay filled
+    logo, _ = _qr_logo()
+    room_w, room_h = (lw - 2) * mod, (lh - 2) * mod
+    scale = min(room_w / logo.width, room_h / logo.height)
+    w, h = logo.width * scale, logo.height * scale
+    cx, cy = x + (lx + lw / 2) * mod, y + size - (ly + lh / 2) * mod
+    c.drawImage(ImageReader(logo), cx - w / 2, cy - h / 2, w, h, mask="auto")
+
+
+def _fit(text, font, size, width, smallest=10):
+    """The font size at which text fits in width, no bigger than size."""
+    w = pdfmetrics.stringWidth(text, font, size)
+    return size if w <= width else max(smallest, size * width / w)
+
+
+def _wrap(text, font, size, width, max_lines=3):
+    """Lines of text that fit in width, shrinking the size until they fit in max_lines. Returns (lines, size)."""
+    from reportlab.lib.utils import simpleSplit
+    while True:
+        lines = simpleSplit(text, font, size, width)
+        if len(lines) <= max_lines or size <= 10:
+            return lines, size
+        size -= 1
+
+
+def qr_poster_pdf(ev, link):
+    """The QR poster as an A4 PDF, portrait or landscape as set on the QR page."""
+    land = ev["qr_layout"] == "landscape"
+    W, H = (A4_LONG, 595.28) if land else (595.28, A4_LONG)
+    bold, medium, serif = _font("poppins-bold"), _font("poppins-medium"), _font("serif-bold")
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(W, H))
+    c.setTitle(f"QR poster - {ev['name']}")
+    c.setAuthor("Thriving Talents")
+    c.setFillColorRGB(*_rgb(NAVY))
+    c.rect(0, 0, W, H, stroke=0, fill=1)
+    code = ev["access_code"] or ""
+
+    if land:
+        card = 380
+        text_x, text_w = 58, W - 58 - card - 58 - 40
+    else:
+        card = 370
+        text_x, text_w = 60, W - 120
+    name_lines, name_size = _wrap(ev["name"], bold, 22, text_w)
+    head_size = min(_fit(POSTER_HEADING[1], serif, 46, text_w), _fit(POSTER_HEADING[0], serif, 46, text_w))
+    code_size = 15
+    parts = [(len(name_lines) * name_size * 1.3), 18, head_size * 2.4]
+    if code:
+        parts += [24, code_size + 20]
+
+    def draw_text(top, align):
+        y = top
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont(bold, name_size)
+        for line in name_lines:
+            y -= name_size * 1.3
+            (c.drawCentredString(W / 2, y + name_size * 0.3, line) if align == "center"
+             else c.drawString(text_x, y + name_size * 0.3, line))
+        y -= 18
+        c.setFont(serif, head_size)
+        for line in POSTER_HEADING:
+            y -= head_size * 1.2
+            (c.drawCentredString(W / 2, y + head_size * 0.25, line) if align == "center"
+             else c.drawString(text_x, y + head_size * 0.25, line))
+        if code:
+            y -= 24
+            label = "Attendance code: "
+            lw = pdfmetrics.stringWidth(label, medium, code_size) + pdfmetrics.stringWidth(code, bold, code_size)
+            pw, ph = lw + 32, code_size + 20
+            px = W / 2 - pw / 2 if align == "center" else text_x
+            c.setFillColorRGB(*_rgb(NAVY2))
+            c.roundRect(px, y - ph, pw, ph, 10, stroke=0, fill=1)
+            c.setFillColorRGB(1, 1, 1)
+            c.setFont(medium, code_size)
+            c.drawString(px + 16, y - ph + 13, label)
+            c.setFillColorRGB(*_rgb(ORANGE))
+            c.setFont(bold, code_size)
+            c.drawString(px + 16 + pdfmetrics.stringWidth(label, medium, code_size), y - ph + 13, code)
+            y -= ph
+        return y
+
+    def draw_card(x, y):
+        c.setFillColorRGB(1, 1, 1)
+        c.roundRect(x, y, card, card, 22, stroke=0, fill=1)
+        pad = 24
+        _draw_qr(c, link, x + pad, y + pad, card - 2 * pad)
+
+    if land:
+        text_h = sum(parts)
+        draw_text(H / 2 + text_h / 2, "left")
+        draw_card(W - 58 - card, H / 2 - card / 2)
+    else:
+        total = sum(parts) + 34 + card
+        top = H / 2 + total / 2
+        draw_card(W / 2 - card / 2, top - sum(parts) - 34 - card)
+        draw_text(top, "center")
+    c.showPage()
+    c.save()
+    return out.getvalue()
+
+
+def qr_slide_pptx(ev, link):
+    """A 16:9 PowerPoint slide with the QR code, to show on screen at the event. The text stays editable."""
+    from pptx import Presentation
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE
+    from pptx.enum.text import MSO_ANCHOR
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+    prs.core_properties.title = f"QR code - {ev['name']}"
+    prs.core_properties.author = "Thriving Talents"
+    slide = prs.slides.add_slide(prs.slide_layouts[6])  # blank
+    fill = slide.background.fill
+    fill.solid()
+    fill.fore_color.rgb = RGBColor(*NAVY)
+
+    card = slide.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(6.73), Inches(0.85), Inches(5.8), Inches(5.8))
+    card.adjustments[0] = 0.06
+    card.fill.solid()
+    card.fill.fore_color.rgb = RGBColor(255, 255, 255)
+    card.line.fill.background()
+    card.shadow.inherit = False
+    card.name = "QR card"
+    pic = slide.shapes.add_picture(io.BytesIO(qr_png(link, box=20, border=1)),
+                                   Inches(7.03), Inches(1.15), Inches(5.2), Inches(5.2))
+    pic.name = "QR code"
+
+    box = slide.shapes.add_textbox(Inches(0.8), Inches(0.85), Inches(5.6), Inches(5.8))
+    box.name = "Text"
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+
+    def run(par, text, size, font="Poppins", bold=False, color=(255, 255, 255)):
+        r = par.add_run()
+        r.text = text
+        r.font.size, r.font.name, r.font.bold = Pt(size), font, bold
+        r.font.color.rgb = RGBColor(*color)
+        return r
+
+    name = ev["name"]
+    p = tf.paragraphs[0]
+    run(p, name, 26 if len(name) <= 50 else 20, bold=True)
+    for i, line in enumerate(POSTER_HEADING):
+        p = tf.add_paragraph()
+        p.space_before = Pt(14 if i == 0 else 0)
+        run(p, line, 44, font="Georgia", bold=True)
+    if ev["access_code"]:
+        p = tf.add_paragraph()
+        p.space_before = Pt(28)
+        run(p, "Attendance code: ", 24)
+        run(p, ev["access_code"], 24, bold=True, color=ORANGE)
+    out = io.BytesIO()
+    prs.save(out)
+    return out.getvalue()

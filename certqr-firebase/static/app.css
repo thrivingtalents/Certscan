@@ -278,8 +278,6 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 .linkpanel .err{color:var(--bad);font-size:12.5px;margin-top:6px}
 .mailpics{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .mailpics:empty{display:none}
-.mailpics figure{margin:0;display:flex;flex-direction:column;gap:6px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px}
-.mailpics img{display:block;max-width:160px;max-height:100px;border-radius:4px}
 .samples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:12px;background:var(--accent-soft);border-radius:var(--r)}
 .mailprev{max-width:720px;margin:28px auto;padding:0 16px}
 .mailprev .card{overflow:hidden}
@@ -292,11 +290,6 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 .fp-default{font-style:normal;font-size:10.5px;font-weight:600;color:var(--ok-ink);background:var(--ok-soft);border-radius:6px;padding:1px 6px;margin-left:4px}
 .panel .saveactions{background:var(--soft);border-radius:14px 14px 0 0;display:flex;flex-direction:column;gap:8px}
 .panel .saveactions .btn{width:100%}
-.maildialog{width:min(780px,calc(100vw - 32px));height:min(88vh,900px);padding:0;border:0;border-radius:16px;box-shadow:0 20px 60px color-mix(in srgb,#031966 35%,transparent);overflow:hidden}
-.maildialog[open]{display:flex;flex-direction:column}
-.maildialog::backdrop{background:color-mix(in srgb,#031966 55%,transparent)}
-.maildialog .dhead{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
-.maildialog iframe{flex:1;width:100%;border:0;background:var(--bg)}
 @media (max-width:900px){.sidefoot .nav{border-top:0;padding-top:0}}
 
 /* ================================================================ look: warm grey page, white cards, blue pill
@@ -530,3 +523,67 @@ p .ltag,.flash .ltag{margin:0 2px}
 .resend input{width:18px;height:18px;accent-color:var(--navy)}
 .nameinput input[readonly]{background:color-mix(in srgb,#031966 4%,#ffffff);cursor:default}
 details.fix[open]>a.btn{display:flex;justify-content:center;margin-top:8px;white-space:normal;text-align:center}
+
+/* ================================================================ settings & email page: a section menu on the
+   left, the save bar on top, one card per section */
+.setlayout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}
+.setsections{display:grid;gap:18px;max-width:860px;min-width:0}
+.setsec{scroll-margin-top:96px}
+.setsec h2{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.setsec h2 svg{flex:none;color:var(--orange)}
+.setnav{position:sticky;top:92px;display:flex;flex-direction:column;gap:4px;background:#ffffff;border-radius:12px;padding:8px}
+.setnav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;color:var(--navy);font-size:13.5px;font-weight:600;text-decoration:none;border-left:3px solid transparent}
+.setnav a svg{flex:none;opacity:.75}
+.setnav a:hover{background:var(--soft)}
+.setnav a.on{background:var(--navy);color:#ffffff;border-left-color:var(--orange)}
+.setnav a.on svg{opacity:1;color:var(--orange)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.statusseg{max-width:300px}
+.statusseg span{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.statusseg label:has(input:checked){background:var(--navy)}
+.statusseg input:checked+span{color:#ffffff}
+.statusseg .dot{width:9px;height:9px;border-radius:50%;background:var(--line2)}
+.statusseg .dot.open{background:var(--orange)}
+.designpick{display:flex;gap:16px;align-items:stretch;flex-wrap:wrap}
+.designpick .current{width:220px;height:auto;align-self:center;border-radius:8px;border:1px solid var(--line);background:var(--soft)}
+.dropzone{position:relative;flex:1 1 240px;min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;border:2px dashed var(--line2);border-radius:12px;background:var(--soft);color:var(--navy);padding:18px;cursor:pointer}
+.dropzone:hover,.dropzone:focus-within{border-color:var(--navy)}
+.dropzone.chosen{border-style:solid;border-color:var(--orange);background:color-mix(in srgb,#ffa71e 12%,#ffffff)}
+.dropzone b{font-size:14px;word-break:break-all}
+.dropzone span{font-size:12.5px;color:var(--muted)}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.designpick.has-err .dropzone{border-color:var(--bad)}
+.msghead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.mtabs{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+.mtabs button{border:0;background:transparent;color:var(--navy);font:600 13px Poppins,sans-serif;padding:7px 16px;border-radius:999px;cursor:pointer}
+.mtabs button[aria-selected=true]{background:var(--navy);color:#ffffff}
+.mailtools .chip,.setsec .chip{height:30px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line2);background:#ffffff;color:var(--navy);font:600 12.5px Poppins,sans-serif;cursor:pointer}
+.mailtools .chip:hover,.setsec .chip:hover{border-color:var(--navy);background:var(--soft)}
+.mailtools .sep{width:1px;height:22px;background:var(--line2);margin:0 4px}
+.mailpreview{border:1.5px solid var(--line2);border-radius:var(--r);overflow:hidden;background:var(--bg)}
+.mailpreview iframe{display:block;width:100%;height:560px;border:0}
+.mailpreview.loading{opacity:.5}
+.mailpics{display:grid;gap:10px;margin-top:12px}
+.piccard{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:16px;align-items:center;background:var(--soft);border-radius:12px;padding:12px}
+.picframe{background:#ffffff;border:1px solid var(--line);border-radius:8px;padding:10px;min-height:60px;line-height:0}
+.picframe img{display:inline-block;max-width:100%;height:auto;border-radius:3px}
+.piccontrols{display:grid;gap:8px;justify-items:start}
+.piccontrols .lbl{margin:0}
+.piccontrols .lbl b{font-weight:700;color:var(--navy)}
+.piccontrols input[type=range]{width:100%;max-width:280px;accent-color:var(--navy)}
+.alignseg{width:240px}
+.alignseg label:has(input:checked){background:var(--navy)}
+.alignseg input:checked+span{color:#ffffff}
+.toggles{display:flex;gap:10px;flex-wrap:wrap}
+.toggle{display:inline-flex;align-items:center;gap:10px;padding:9px 14px;border:1.5px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13.5px;font-weight:600;color:var(--navy);background:#ffffff}
+.toggle input{width:18px;height:18px;accent-color:var(--navy);margin:0}
+.toggle:has(input:checked){border-color:var(--navy);background:var(--soft)}
+@media (max-width:900px){
+  .setlayout{grid-template-columns:1fr;gap:14px}
+  .setnav{top:0;z-index:5;flex-direction:row;overflow-x:auto;padding:6px;box-shadow:0 6px 16px color-mix(in srgb,#031966 10%,transparent)}
+  .setnav a{white-space:nowrap;border-left:0;padding:8px 12px}
+  .setsec{scroll-margin-top:70px}
+  .grid2{grid-template-columns:1fr}
+  .piccard{grid-template-columns:1fr}
+  .designpick .current{width:100%}
+}

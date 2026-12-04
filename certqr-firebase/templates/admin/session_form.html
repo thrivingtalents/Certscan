@@ -1,105 +1,154 @@
 {% extends "admin/base.html" %}{% set nav = 'sessions' %}{% set tab = 'settings' %}
 {% block title %}{{ 'Settings' if ev else 'New session' }}{% endblock %}
+{% macro icon(d) %}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"/></svg>{% endmacro %}
+{% set I_DETAILS = 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z' %}
+{% set I_SIGNUP = 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z' %}
+{% set I_DESIGN = 'M4 4h16v13H4zM8 21h8M12 17v4M8 9h8M9 12h6' %}
+{% set I_EMAIL = 'M3 5h18v14H3zM3 6l9 7 9-7' %}
+{% set I_DONE = 'M20 6L9 17l-5-5' %}
 {% block main %}
 {% if ev %}{% include "admin/_tabs.html" %}{% else %}
 <div class="crumb"><a href="{{ url_for('admin_home') }}">Sessions</a> / New</div>
-<div class="head"><div><h1>New session</h1><div class="sub">Each session gets its own design, QR code and participant list.</div></div></div>
+<div class="head"><div><h1>New session</h1></div></div>
 {% endif %}
-<form method="post" enctype="multipart/form-data" style="max-width:720px" id="sessionForm">
+<form method="post" enctype="multipart/form-data" id="sessionForm" class="setform">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="card pad">
-    <h2 style="margin-bottom:16px">Session details</h2>
-    <div class="row" style="align-items:flex-start;gap:16px">
-      <div class="field {{ 'has-err' if errors.name }}" style="flex:3;min-width:220px"><label class="lbl" for="name">Session name</label>
-        <input id="name" type="text" name="name" value="{{ form.name }}" placeholder="e.g. Digital Skills Workshop 2026" required>
-        {% if errors.name %}<div class="err">{{ errors.name }}</div>{% endif %}</div>
-      <div class="field {{ 'has-err' if errors.client_name }}" style="flex:2;min-width:200px"><label class="lbl" for="client">Client name</label>
-        <input id="client" type="text" name="client_name" value="{{ form.client_name or '' }}" placeholder="e.g. Petronas" maxlength="120" required>
-        {% if errors.client_name %}<div class="err">{{ errors.client_name }}</div>{% else %}<div class="hint">Shown on the session card and searchable.</div>{% endif %}</div>
-    </div>
-    <div class="row" style="align-items:flex-start;gap:16px">
-      <div class="field" style="flex:1;min-width:200px"><label class="lbl" for="date">Date</label>
-        <input id="date" type="text" name="event_date" value="{{ form.event_date or '' }}" placeholder="e.g. 27 September 2026">
-        <div class="hint">Shown to participants and usable in the email as {date}.</div></div>
-      <div class="field" style="flex:1;min-width:200px"><label class="lbl" for="code">Attendance code <span class="faint">(optional)</span></label>
-        <input id="code" type="text" name="access_code" value="{{ form.access_code or '' }}" placeholder="e.g. HALL-A">
-        <div class="hint">If set, people must type it to get their certificate. Announce it only at the venue.</div></div>
-    </div>
-    <div class="field {{ 'has-err' if errors.slug }}"><label class="lbl" for="slug">Session link (in the QR code)</label>
-      <div class="prefix"><span>{{ base_url }}/r/</span><input id="slug" type="text" name="slug" value="{{ form.slug or '' }}" placeholder="created from the name"></div>
-      {% if errors.slug %}<div class="err">{{ errors.slug }}</div>{% else %}<div class="hint">Changing this after printing the QR code will break the printed code.</div>{% endif %}</div>
-    <div class="field"><label class="lbl">Session status</label>
-      <div class="seg" style="max-width:280px">
-        <label><input type="radio" name="status" value="open" {{ 'checked' if form.status != 'closed' }}><span>Open</span></label>
-        <label><input type="radio" name="status" value="closed" {{ 'checked' if form.status == 'closed' }}><span>Closed</span></label>
-      </div></div>
-    <div class="field {{ 'has-err' if errors.template }}" style="margin-bottom:0"><label class="lbl" for="tpl">Certificate design {% if ev %}<span class="faint">(upload only to replace it)</span>{% endif %}</label>
-      <input id="tpl" type="file" name="template" accept=".png,.jpg,.jpeg,.webp,.pdf" {{ '' if ev else 'required' }} style="height:auto;padding:10px;border:1.5px dashed var(--line2);border-radius:var(--r);width:100%;background:var(--soft)">
-      {% if errors.template %}<div class="err">{{ errors.template }}</div>{% else %}<div class="hint">PNG, JPG or a 1-page PDF, landscape or portrait. Leave the name area blank. For sharp prints use at least 2000 px wide.</div>{% endif %}</div>
+  <div class="savebar">
+    <span class="savestate" id="formState" aria-live="polite">{{ 'All changes saved' if ev else 'Not saved yet' }}</span>
+    <div class="spacer"></div>
+    <a class="btn o" href="{{ url_for('admin_participants', event_id=ev.id) if ev else url_for('admin_home') }}">Cancel</a>
+    <button class="btn">{{ 'Save changes' if ev else 'Create session and place the name' }}</button>
   </div>
 
-  <div class="card pad" style="margin-top:18px">
-    <div class="row" style="margin-bottom:4px"><h2>Certificate email</h2><div class="spacer"></div>
-      <button class="btn sm o" type="button" id="mailPreviewBtn" data-url="{{ url_for('admin_email_preview') }}">Preview email</button></div>
-    <p class="muted small" style="margin-bottom:16px">Placeholders: <code>{name}</code> <code>{session}</code> <code>{client}</code> <code>{date}</code> <code>{download_link}</code>. The PDF is attached automatically.</p>
-    <div class="field"><label class="lbl" for="subj">Subject</label><input id="subj" type="text" name="email_subject" value="{{ form.email_subject or '' }}"></div>
-    <div class="field" style="margin-bottom:0"><label class="lbl" for="body">Message</label>
-      <div class="mailtools">
-        <button class="btn sm o" type="button" id="addLink">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Add link</button>
-        <button class="btn sm o" type="button" id="addPic">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Add picture</button>
-        <input type="file" id="picFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
-        <span class="small muted" id="picStatus" role="status"></span>
-      </div>
-      <div class="linkpanel" id="linkPanel" hidden>
-        <div class="row" style="align-items:flex-end;gap:10px">
-          <div style="flex:1;min-width:160px"><label class="lbl" for="lnText">Text to show</label><input id="lnText" type="text" placeholder="e.g. Give us your feedback"></div>
-          <div style="flex:2;min-width:200px"><label class="lbl" for="lnUrl">Link</label><input id="lnUrl" type="url" placeholder="https://"></div>
-          <button class="btn sm" type="button" id="lnInsert">Insert</button>
-          <button class="btn sm o" type="button" id="lnCancel">Cancel</button>
+  <div class="setlayout">
+    <nav class="setnav" aria-label="Settings sections">
+      <a href="#sec-details">{{ icon(I_DETAILS) }}Session details</a>
+      <a href="#sec-signup">{{ icon(I_SIGNUP) }}Sign-up &amp; link</a>
+      <a href="#sec-design">{{ icon(I_DESIGN) }}Certificate design</a>
+      <a href="#sec-email">{{ icon(I_EMAIL) }}Certificate email</a>
+      <a href="#sec-done">{{ icon(I_DONE) }}Thank-you page</a>
+    </nav>
+
+    <div class="setsections">
+      <section class="card pad setsec" id="sec-details">
+        <h2>{{ icon(I_DETAILS) }}Session details</h2>
+        <div class="field {{ 'has-err' if errors.name }}"><label class="lbl" for="name">Session name</label>
+          <input id="name" type="text" name="name" value="{{ form.name }}" placeholder="e.g. Digital Skills Workshop 2026" required>
+          {% if errors.name %}<div class="err">{{ errors.name }}</div>{% endif %}</div>
+        <div class="grid2">
+          <div class="field {{ 'has-err' if errors.client_name }}"><label class="lbl" for="client">Client name</label>
+            <input id="client" type="text" name="client_name" value="{{ form.client_name or '' }}" placeholder="e.g. Petronas" maxlength="120" required>
+            {% if errors.client_name %}<div class="err">{{ errors.client_name }}</div>{% endif %}</div>
+          <div class="field"><label class="lbl" for="date">Date</label>
+            <input id="date" type="text" name="event_date" value="{{ form.event_date or '' }}" placeholder="e.g. 27 September 2026"></div>
         </div>
-        <div class="err" id="lnErr" hidden>Enter a full link starting with https://</div>
-      </div>
-      <textarea id="body" name="email_body" rows="10">{{ form.email_body or '' }}</textarea>
-      <div class="hint">A link shows as <code>[text](https://…)</code> and a picture as <code>{picture:…}</code> here; in the email they appear as a clickable link and the picture. Web addresses are clickable too.</div>
-      <div class="mailpics" id="mailPics"></div>
-    </div>
-  </div>
+      </section>
 
-  <div class="card pad" style="margin-top:18px">
-    <div class="row" style="margin-bottom:4px"><h2>Thank-you page</h2><div class="spacer"></div>
-      {% if ev %}<a class="btn sm o" href="{{ url_for('admin_done_preview', event_id=ev.id) }}" target="_blank">Preview</a>{% endif %}</div>
-    <p class="muted small" style="margin-bottom:12px">The last page participants see after getting their certificate. Leave a box empty to use the default.
-      Placeholders: <code>{name}</code> <code>{first_name}</code> <code>{session}</code> <code>{client}</code> <code>{date}</code>.{% if ev %} Save before previewing.{% endif %}</p>
-    <div class="samples">
-      <span class="lbl" style="margin:0">Start from a sample:</span>
-      {% for s in done_samples %}<button class="btn sm o" type="button" data-sample="{{ loop.index0 }}">{{ s.label }}</button>{% endfor %}
-    </div>
-    <div class="field"><label class="lbl" for="dh">Heading</label>
-      <input id="dh" type="text" name="done_heading" value="{{ form.done_heading or '' }}" placeholder="You're all set"></div>
-    <div class="field"><label class="lbl" for="dt">Title</label>
-      <input id="dt" type="text" name="done_title" value="{{ form.done_title or '' }}" placeholder="Certificate ready, {first_name}!"></div>
-    <div class="field"><label class="lbl" for="dm">Message <span class="faint">(optional)</span></label>
-      <textarea id="dm" name="done_message" rows="4" placeholder="e.g. Thank you for joining us today. See you at the next session!">{{ form.done_message or '' }}</textarea></div>
-    <div class="field"><label class="lbl">Buttons</label>
-      <label class="check"><input type="checkbox" name="done_show_download" value="1" {{ 'checked' if form.done_show_download }}><span>Download PDF</span></label>
-      <label class="check" style="margin-top:6px"><input type="checkbox" name="done_show_view" value="1" {{ 'checked' if form.done_show_view }}><span>View certificate</span></label></div>
-    <div class="row" style="align-items:flex-start;gap:16px">
-      <div class="field" style="flex:1;min-width:180px;margin-bottom:0"><label class="lbl" for="dbl">Extra button text <span class="faint">(optional)</span></label>
-        <input id="dbl" type="text" name="done_button_label" value="{{ form.done_button_label or '' }}" placeholder="e.g. Give us feedback"></div>
-      <div class="field {{ 'has-err' if errors.done_button_url }}" style="flex:2;min-width:220px;margin-bottom:0"><label class="lbl" for="dbu">Extra button link</label>
-        <input id="dbu" type="url" name="done_button_url" value="{{ form.done_button_url or '' }}" placeholder="https://forms.gle/...">
-        {% if errors.done_button_url %}<div class="err">{{ errors.done_button_url }}</div>{% endif %}</div>
+      <section class="card pad setsec" id="sec-signup">
+        <h2>{{ icon(I_SIGNUP) }}Sign-up &amp; link</h2>
+        <div class="field"><span class="lbl">Session status</span>
+          <div class="seg statusseg">
+            <label><input type="radio" name="status" value="open" {{ 'checked' if form.status != 'closed' }}><span><i class="dot open"></i>Open</span></label>
+            <label><input type="radio" name="status" value="closed" {{ 'checked' if form.status == 'closed' }}><span><i class="dot closed"></i>Closed</span></label>
+          </div></div>
+        <div class="field {{ 'has-err' if errors.slug }}"><label class="lbl" for="slug">Session link (in the QR code)</label>
+          <div class="prefix"><span>{{ base_url }}/r/</span><input id="slug" type="text" name="slug" value="{{ form.slug or '' }}" placeholder="created from the name"></div>
+          {% if errors.slug %}<div class="err">{{ errors.slug }}</div>{% elif ev %}<div class="hint">Changing this after printing the QR code will break the printed code.</div>{% endif %}</div>
+        <div class="field" style="margin-bottom:0"><label class="lbl" for="code">Attendance code <span class="faint">(optional)</span></label>
+          <input id="code" type="text" name="access_code" value="{{ form.access_code or '' }}" placeholder="e.g. HALL-A" style="max-width:280px">
+          <div class="hint">People must type it to get their certificate.</div></div>
+      </section>
+
+      <section class="card pad setsec" id="sec-design">
+        <h2>{{ icon(I_DESIGN) }}Certificate design</h2>
+        <div class="designpick {{ 'has-err' if errors.template }}">
+          {% if ev and ev.preview_file %}
+          <img class="current" src="{{ url_for('admin_template_thumb', event_id=ev.id, v=ev.preview_file) }}" alt="Current certificate design">
+          {% endif %}
+          <label class="dropzone" for="tpl">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b id="tplName">{{ 'Replace the design' if ev else 'Choose the certificate design' }}</b>
+            <span>PNG, JPG or a 1-page PDF</span>
+            <input id="tpl" type="file" name="template" accept=".png,.jpg,.jpeg,.webp,.pdf" {{ '' if ev else 'required' }}>
+          </label>
+        </div>
+        {% if errors.template %}<div class="err">{{ errors.template }}</div>{% endif %}
+      </section>
+
+      <section class="card pad setsec" id="sec-email">
+        <h2>{{ icon(I_EMAIL) }}Certificate email</h2>
+        <div class="field"><label class="lbl" for="subj">Subject</label><input id="subj" type="text" name="email_subject" value="{{ form.email_subject or '' }}"></div>
+        <div class="field" style="margin-bottom:0">
+          <div class="msghead">
+            <label class="lbl" for="body" style="margin:0">Message</label>
+            <div class="mtabs" role="tablist" aria-label="Message">
+              <button type="button" role="tab" aria-selected="true" id="tabWrite">Write</button>
+              <button type="button" role="tab" aria-selected="false" id="tabPreview" data-url="{{ url_for('admin_email_preview') }}">Preview</button>
+            </div>
+          </div>
+          <div id="writePane">
+            <div class="mailtools">
+              <span class="small muted">Insert</span>
+              {% for key, label in [('name','Name'),('session','Session'),('client','Client'),('date','Date'),('download_link','Download link')] %}<button class="chip" type="button" data-insert="{{ '{' ~ key ~ '}' }}" data-target="body">{{ label }}</button>{% endfor %}
+              <span class="sep" aria-hidden="true"></span>
+              <button class="btn sm o" type="button" id="addLink">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Link</button>
+              <button class="btn sm o" type="button" id="addPic">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Picture</button>
+              <input type="file" id="picFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+              <span class="small muted" id="picStatus" role="status"></span>
+            </div>
+            <div class="linkpanel" id="linkPanel" hidden>
+              <div class="row" style="align-items:flex-end;gap:10px">
+                <div style="flex:1;min-width:160px"><label class="lbl" for="lnText">Text to show</label><input id="lnText" type="text" placeholder="e.g. Give us your feedback"></div>
+                <div style="flex:2;min-width:200px"><label class="lbl" for="lnUrl">Link</label><input id="lnUrl" type="url" placeholder="https://"></div>
+                <button class="btn sm" type="button" id="lnInsert">Insert</button>
+                <button class="btn sm o" type="button" id="lnCancel">Cancel</button>
+              </div>
+              <div class="err" id="lnErr" hidden>Enter a full link starting with https://</div>
+            </div>
+            <textarea id="body" name="email_body" rows="10">{{ form.email_body or '' }}</textarea>
+            <div class="mailpics" id="mailPics"></div>
+          </div>
+          <div class="mailpreview" id="previewPane" hidden>
+            <iframe id="mailFrame" title="Email preview"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <section class="card pad setsec" id="sec-done">
+        <div class="row" style="margin-bottom:14px"><h2 style="margin:0">{{ icon(I_DONE) }}Thank-you page</h2><div class="spacer"></div>
+          {% if ev %}<a class="btn sm o" href="{{ url_for('admin_done_preview', event_id=ev.id) }}" target="_blank">Preview</a>{% endif %}</div>
+        <div class="samples">
+          <span class="lbl" style="margin:0">Start from a sample:</span>
+          {% for s in done_samples %}<button class="btn sm o" type="button" data-sample="{{ loop.index0 }}">{{ s.label }}</button>{% endfor %}
+        </div>
+        <div class="mailtools">
+          <span class="small muted">Insert</span>
+          {% for key, label in [('first_name','First name'),('name','Full name'),('session','Session'),('client','Client'),('date','Date')] %}<button class="chip" type="button" data-insert="{{ '{' ~ key ~ '}' }}" data-target="done">{{ label }}</button>{% endfor %}
+        </div>
+        <div class="field"><label class="lbl" for="dh">Heading</label>
+          <input id="dh" type="text" name="done_heading" value="{{ form.done_heading or '' }}" placeholder="You're all set"></div>
+        <div class="field"><label class="lbl" for="dt">Title</label>
+          <input id="dt" type="text" name="done_title" value="{{ form.done_title or '' }}" placeholder="Certificate ready, {first_name}!"></div>
+        <div class="field"><label class="lbl" for="dm">Message <span class="faint">(optional)</span></label>
+          <textarea id="dm" name="done_message" rows="4" placeholder="e.g. Thank you for joining us today. See you at the next session!">{{ form.done_message or '' }}</textarea></div>
+        <div class="field"><span class="lbl">Buttons</span>
+          <div class="toggles">
+            <label class="toggle"><input type="checkbox" name="done_show_download" value="1" {{ 'checked' if form.done_show_download }}><span>Download PDF</span></label>
+            <label class="toggle"><input type="checkbox" name="done_show_view" value="1" {{ 'checked' if form.done_show_view }}><span>View certificate</span></label>
+          </div></div>
+        <div class="grid2">
+          <div class="field" style="margin-bottom:0"><label class="lbl" for="dbl">Extra button text <span class="faint">(optional)</span></label>
+            <input id="dbl" type="text" name="done_button_label" value="{{ form.done_button_label or '' }}" placeholder="e.g. Give us feedback"></div>
+          <div class="field {{ 'has-err' if errors.done_button_url }}" style="margin-bottom:0"><label class="lbl" for="dbu">Extra button link</label>
+            <input id="dbu" type="url" name="done_button_url" value="{{ form.done_button_url or '' }}" placeholder="https://forms.gle/...">
+            {% if errors.done_button_url %}<div class="err">{{ errors.done_button_url }}</div>{% endif %}</div>
+        </div>
+      </section>
     </div>
   </div>
-  <div class="row" style="margin-top:18px"><button class="btn">{{ 'Save changes' if ev else 'Create session and place the name' }}</button>
-    <a class="btn o" href="{{ url_for('admin_participants', event_id=ev.id) if ev else url_for('admin_home') }}">Cancel</a></div>
 </form>
-<dialog class="maildialog" id="mailDialog" aria-label="Email preview">
-  <div class="dhead"><b>Email preview</b><button type="button" class="btn sm o" id="mailDialogClose">✕ Close</button></div>
-  <iframe id="mailFrame" title="Email preview"></iframe>
-</dialog>
 {% endblock %}
 {% block scripts %}
 <script>

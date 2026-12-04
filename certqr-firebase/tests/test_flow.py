@@ -81,7 +81,23 @@ def test_full_flow():
         qr_page = admin.get(f"/admin/sessions/{ev_id}/qr").get_data(as_text=True)
         assert "https://cert.test/r/digital-skills-workshop-2026" in qr_page and "<svg" in qr_page
         assert admin.get(f"/admin/sessions/{ev_id}/qr.png").data[:4] == b"\x89PNG"
-        sample = admin.get(f"/admin/sessions/{ev_id}/sample.pdf?sample=Test+Person")
+        # the poster as a PDF and as a PowerPoint slide; no SVG, no print button, no logo above the poster
+        assert "Download PDF" in qr_page and "Download slide" in qr_page and "Print poster" not in qr_page
+        assert "posterlogo" not in qr_page
+        poster = admin.get(f"/admin/sessions/{ev_id}/qr.pdf")
+        assert poster.data[:4] == b"%PDF" and "qr-poster-digital-skills-workshop-2026.pdf" in poster.headers["Content-Disposition"]
+        page0 = PdfReader(io.BytesIO(poster.data)).pages[0]
+        assert "Scan to get your" in page0.extract_text() and "Digital Skills Workshop 2026" in page0.extract_text()
+        assert float(page0.mediabox.height) > float(page0.mediabox.width)  # portrait, as set on the QR page
+        slide = admin.get(f"/admin/sessions/{ev_id}/qr.pptx")
+        assert slide.data[:2] == b"PK" and slide.mimetype.endswith("presentationml.presentation")
+        from pptx import Presentation
+        deck = Presentation(io.BytesIO(slide.data))
+        texts = " ".join(sh.text_frame.text for sh in deck.slides[0].shapes if sh.has_text_frame)
+        assert "Digital Skills Workshop 2026" in texts and "E-Certificate" in texts
+        assert any(sh.shape_type == 13 for sh in deck.slides[0].shapes)  # the QR picture
+        assert admin.get(f"/admin/sessions/{ev_id}/qr.svg").status_code == 404
+        sample =admin.get(f"/admin/sessions/{ev_id}/sample.pdf?sample=Test+Person")
         assert sample.data[:4] == b"%PDF"
 
         # participant registers
@@ -665,6 +681,12 @@ def test_client_search_qr_and_email_extras():
         t = csrf(admin, f"/admin/sessions/{ev_id}/edit")
         page = admin.get(f"/admin/sessions/{ev_id}/edit").get_data(as_text=True)
         assert "Start from a sample" in page and "Session link" in page and "Registration" not in page
+        # one card per section, a menu to jump between them, the save button on top
+        for sec in ("sec-details", "sec-signup", "sec-design", "sec-email", "sec-done"):
+            assert f'id="{sec}"' in page and f'href="#{sec}"' in page
+        assert page.index("Save changes") < page.index('id="sec-details"')
+        assert 'data-insert="{name}"' in page and 'id="tabPreview"' in page
+        assert f"/admin/sessions/{ev_id}/thumb.jpg" in page  # the current design is shown
         png = (ROOT / "samples" / "sample-template.png").read_bytes()
         r = admin.post(f"/admin/sessions/{ev_id}/edit", data={
             "csrf_token": t, "name": "Leadership Bootcamp", "client_name": "  ", "event_date": "",
@@ -736,6 +758,13 @@ def test_client_search_qr_and_email_extras():
             "email_body": f"Dear {{name}}\n<b>bold?</b> [Site](https://a.example)\n{{picture:{key}}}"}).get_data(as_text=True)
         assert "For Acme" in prev and "Dear Nur Aisyah" in prev and "&lt;b&gt;bold?" in prev
         assert '<a href="https://a.example"' in prev and f"/admin/email-pictures/{key}" in prev
+        # a picture can be given a size (share of the email's width) and a position
+        prev = admin.post("/admin/email-preview", data={
+            "csrf_token": t, "name": "Preview Day", "email_body": f"Hi\n{{picture:{key}:40:center}}\nBye"}).get_data(as_text=True)
+        assert "text-align:center" in prev and 'width="256"' in prev and "width:40%" in prev
+        sized = mailer.body_html(f"{{picture:{key}:500:right}}", lambda k: "x.png")
+        assert "text-align:right" in sized and "width:100%" in sized  # sizes are kept between 10% and 100%
+        assert mailer.body_text(f"A\n{{picture:{key}:40:center}}\nB") == "A\n\nB\n"
 
         # links in a message: trailing full stops stay outside, other HTML is escaped
         html_out = mailer.body_html("Go to https://a.example/x. <script>", lambda k: None)
