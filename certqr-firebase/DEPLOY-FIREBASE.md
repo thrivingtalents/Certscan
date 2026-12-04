@@ -47,7 +47,7 @@ Every push to `main` that changes something in `certqr-firebase/` deploys the si
 
 What happens on each push:
 1. The app's tests run. If any fail, nothing is deployed and the live site keeps running the previous version.
-2. Cloud Run and Firebase Hosting are deployed, the same as running the script by hand. It takes about 5–7 minutes.
+2. Firebase Hosting (the stylesheet, scripts, fonts and logo) is uploaded first, then the app is built and deployed to Cloud Run, the same as running the script by hand. It takes about 3–7 minutes. This order means new pages never go live before the files they link to. For the few minutes the app takes to build, the previous pages may already show the new stylesheet. On the very first deploy the order is reversed, because Hosting needs the Cloud Run service to exist.
 
 To see whether it worked, open the repository on GitHub → **Actions** → **Deploy CertQR to Firebase**. A green tick means it's live; a red cross means it stopped, and the live site wasn't changed. To deploy again without a code change, open that page and click **Run workflow**.
 
