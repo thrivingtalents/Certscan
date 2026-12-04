@@ -146,28 +146,32 @@
   showPictures(true);
 
   // ---- Write / Preview, the preview made from the text as it is now (not yet saved)
-  const tabWrite = $("tabWrite"), tabPreview = $("tabPreview"), writePane = $("writePane"), previewPane = $("previewPane");
-  const frame = $("mailFrame");
-  function showTab(preview) {
-    tabWrite.setAttribute("aria-selected", String(!preview));
-    tabPreview.setAttribute("aria-selected", String(preview));
-    writePane.hidden = preview;
-    previewPane.hidden = !preview;
-  }
-  tabWrite.addEventListener("click", () => { showTab(false); body.focus(); });
-  tabPreview.addEventListener("click", async () => {
-    showTab(true);
-    previewPane.classList.add("loading");
-    const data = new FormData(form);
-    data.delete("template");  // the certificate design file isn't needed for the preview
-    try {
-      const r = await fetch(tabPreview.dataset.url, { method: "POST", body: data });
-      frame.srcdoc = await r.text();
-    } catch (_) {
-      frame.srcdoc = "<p style='font-family:sans-serif;padding:20px'>Couldn't load the preview. Check your connection and try again.</p>";
+  function previewTabs(writeId, previewId, writePaneId, previewPaneId, frameId, focusEl) {
+    const tabWrite = $(writeId), tabPreview = $(previewId), writePane = $(writePaneId), previewPane = $(previewPaneId);
+    const frame = $(frameId);
+    function showTab(preview) {
+      tabWrite.setAttribute("aria-selected", String(!preview));
+      tabPreview.setAttribute("aria-selected", String(preview));
+      writePane.hidden = preview;
+      previewPane.hidden = !preview;
     }
-    previewPane.classList.remove("loading");
-  });
+    tabWrite.addEventListener("click", () => { showTab(false); if (focusEl) focusEl.focus(); });
+    tabPreview.addEventListener("click", async () => {
+      showTab(true);
+      previewPane.classList.add("loading");
+      const data = new FormData(form);
+      data.delete("template");  // the certificate design file isn't needed for the preview
+      try {
+        const r = await fetch(tabPreview.dataset.url, { method: "POST", body: data });
+        frame.srcdoc = await r.text();
+      } catch (_) {
+        frame.srcdoc = "<p style='font-family:sans-serif;padding:20px'>Couldn't load the preview. Check your connection and try again.</p>";
+      }
+      previewPane.classList.remove("loading");
+    });
+  }
+  previewTabs("tabWrite", "tabPreview", "writePane", "previewPane", "mailFrame", body);
+  previewTabs("doneTabWrite", "doneTabPreview", "doneWritePane", "donePreviewPane", "doneFrame", null);
 
   // ---- thank-you page samples
   document.querySelectorAll("[data-sample]").forEach(btn => btn.addEventListener("click", () => {

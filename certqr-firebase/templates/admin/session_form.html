@@ -117,8 +117,14 @@
       </section>
 
       <section class="card pad setsec" id="sec-done">
-        <div class="row" style="margin-bottom:14px"><h2 style="margin:0">{{ icon(I_DONE) }}Thank-you page</h2><div class="spacer"></div>
-          {% if ev %}<a class="btn sm o" href="{{ url_for('admin_done_preview', event_id=ev.id) }}" target="_blank">Preview</a>{% endif %}</div>
+        <div class="msghead"><h2 style="margin:0">{{ icon(I_DONE) }}Thank-you page</h2>
+          <div class="mtabs" role="tablist">
+            <button type="button" id="doneTabWrite" role="tab" aria-selected="true">Write</button>
+            <button type="button" id="doneTabPreview" role="tab" aria-selected="false" data-url="{{ url_for('admin_done_preview_live') }}">Preview</button>
+          </div></div>
+        <div class="phonepreview" id="donePreviewPane" hidden><iframe id="doneFrame" title="Thank-you page preview"></iframe>
+          <div class="small muted" style="text-align:center;margin-top:8px">What people see on their phone after signing up.</div></div>
+        <div id="doneWritePane">
         <div class="samples">
           <span class="lbl" style="margin:0">Start from a sample:</span>
           {% for s in done_samples %}<button class="btn sm o" type="button" data-sample="{{ loop.index0 }}">{{ s.label }}</button>{% endfor %}
@@ -144,6 +150,7 @@
           <div class="field {{ 'has-err' if errors.done_button_url }}" style="margin-bottom:0"><label class="lbl" for="dbu">Extra button link</label>
             <input id="dbu" type="url" name="done_button_url" value="{{ form.done_button_url or '' }}" placeholder="https://forms.gle/...">
             {% if errors.done_button_url %}<div class="err">{{ errors.done_button_url }}</div>{% endif %}</div>
+        </div>
         </div>
       </section>
     </div>
