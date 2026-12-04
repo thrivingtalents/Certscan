@@ -173,17 +173,6 @@
   previewTabs("tabWrite", "tabPreview", "writePane", "previewPane", "mailFrame", body);
   previewTabs("doneTabWrite", "doneTabPreview", "doneWritePane", "donePreviewPane", "doneFrame", null);
 
-  // ---- thank-you page samples
-  document.querySelectorAll("[data-sample]").forEach(btn => btn.addEventListener("click", () => {
-    const s = window.DONE_SAMPLES[+btn.dataset.sample];
-    const fields = { dh: s.heading, dt: s.title, dm: s.message };
-    const filled = Object.keys(fields).some(id => $(id).value.trim());
-    if (filled && !confirm("Replace the heading, title and message with this sample?")) return;
-    Object.entries(fields).forEach(([id, v]) => { $(id).value = v; });
-    $("dm").focus();
-    markDirty();
-  }));
-
   // ---- certificate design: show the chosen file's name
   const tpl = $("tpl"), tplName = $("tplName");
   tpl.addEventListener("change", () => {

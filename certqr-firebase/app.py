@@ -129,22 +129,6 @@ DONE_DEFAULTS = {"done_heading": "You're all set", "done_title": "Certificate re
 DONE_PLACEHOLDERS = ("{name}", "{first_name}", "{session}", "{client}", "{date}")
 # email_status values, with the label the admin panel shows
 EMAIL_STATUSES = {"sent": "Sent", "queued": "Queued", "sending": "Sending", "failed": "Failed", "none": "Not emailed"}
-# ready-made thank-you texts the admin can start from
-DONE_SAMPLES = [
-    {"label": "Workshop", "heading": "Thank you for joining us!", "title": "Well done, {first_name}!",
-     "message": "Thank you for taking part in {session}. We hope you enjoyed the workshop and picked up "
-                "something useful to take back to work.\n\nYour certificate is on its way to your inbox. "
-                "We'd love to see you at our next session!"},
-    {"label": "Training programme", "heading": "Congratulations!", "title": "You did it, {first_name}!",
-     "message": "Congratulations on completing {session}. Your certificate of completion is ready below and "
-                "has also been sent to your email.\n\nKeep learning and keep thriving!"},
-    {"label": "Webinar / talk", "heading": "Thanks for attending", "title": "Your certificate is ready, {first_name}",
-     "message": "Thank you for attending {session}. Your E-Certificate has been sent to your email, and you "
-                "can download it below at any time."},
-    {"label": "For a client", "heading": "Thank you!", "title": "Certificate ready, {first_name}!",
-     "message": "Thank you for being part of {session}, organised by Thriving Talents for {client}. "
-                "Your certificate has been emailed to you. Have a great day ahead!"},
-]
 DONE_FIELDS = ("done_heading", "done_title", "done_message", "done_button_label", "done_button_url",
                "done_show_download", "done_show_view")
 
@@ -504,21 +488,11 @@ def create_app(overrides=None):
             " (SELECT COUNT(*) FROM participants p WHERE p.event_id=e.id AND p.email_status='failed') AS n_failed "
             "FROM events e ORDER BY e.id DESC").fetchall()
         total_sent = sum(r["n_sent"] for r in rows)
-        found = None
         if q:
-            # search certificates by the participant's name or email, and sessions by session or client name
-            like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            found = db.execute(
-                "SELECT p.*, e.name AS session_name, e.client_name FROM participants p JOIN events e ON e.id=p.event_id "
-                "WHERE p.full_name LIKE ? ESCAPE '\\' OR p.email LIKE ? ESCAPE '\\' "
-                "OR e.client_name LIKE ? ESCAPE '\\' OR e.name LIKE ? ESCAPE '\\' "
-                "ORDER BY p.id DESC LIMIT 200", (like,) * 4).fetchall()
-            hit_events = {p["event_id"] for p in found}
+            # search sessions by session or client name
             ql = q.lower()
-            rows = [e for e in rows if ql in e["name"].lower() or ql in (e["client_name"] or "").lower()
-                    or e["id"] in hit_events]
-        return render_template("admin/sessions.html", events=rows, total_sent=total_sent, q=q, found=found,
-                               statuses=EMAIL_STATUSES,
+            rows = [e for e in rows if ql in e["name"].lower() or ql in (e["client_name"] or "").lower()]
+        return render_template("admin/sessions.html", events=rows, total_sent=total_sent, q=q,
                                smtp=bool(mailer.mail_settings(db, app.config)["SMTP_HOST"]))
 
     def save_template_upload(ev_id, file):
@@ -534,6 +508,8 @@ def create_app(overrides=None):
                                     "done_heading": "", "done_title": "", "done_message": "",
                                     "done_button_label": "", "done_button_url": "",
                                     "done_show_download": 1, "done_show_view": 1}
+        for key, default in DONE_DEFAULTS.items():  # show the default thank-you text as editable text
+            form[key] = form[key] or default
         errors = {}
         if request.method == "POST":
             form["done_heading"] = (request.form.get("done_heading") or "").strip()[:120]
@@ -595,8 +571,7 @@ def create_app(overrides=None):
                     except render.TemplateError as exc:
                         db.rollback()
                         errors["template"] = str(exc)
-                        return render_template("admin/session_form.html", ev=ev, form=form, errors=errors,
-                                   done_samples=DONE_SAMPLES)
+                        return render_template("admin/session_form.html", ev=ev, form=form, errors=errors)
                     old = [ev["template_file"], ev["preview_file"], thumb_of(ev["preview_file"])] if ev else []
                     db.execute("UPDATE events SET template_file=?, template_kind=?, page_w=?, page_h=?, preview_file=?, "
                                "design_updated_at=? WHERE id=?", (info["template_file"], info["template_kind"],
@@ -615,8 +590,7 @@ def create_app(overrides=None):
                     return redirect(url_for("admin_design", event_id=ev_id))
                 flash("Session saved.", "ok")
                 return redirect(url_for("admin_participants", event_id=ev_id))
-        return render_template("admin/session_form.html", ev=ev, form=form, errors=errors,
-                                   done_samples=DONE_SAMPLES)
+        return render_template("admin/session_form.html", ev=ev, form=form, errors=errors)
 
     @app.route("/admin/sessions/new", methods=["GET", "POST"])
     @admin_required
