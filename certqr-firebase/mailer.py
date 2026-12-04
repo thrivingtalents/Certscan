@@ -417,7 +417,7 @@ def make_pdf(conn, pid, tpl_dir, cert_dir):
     p = conn.execute("SELECT * FROM participants WHERE id=?", (pid,)).fetchone()
     ev = conn.execute("SELECT * FROM events WHERE id=?", (p["event_id"],)).fetchone()
     name = f"{ev['id']}-{p['cert_code']}.pdf"
-    (Path(cert_dir) / name).write_bytes(render.render_certificate(ev, p["full_name"], tpl_dir))
+    (Path(cert_dir) / name).write_bytes(render.render_certificate(ev, p["full_name"], tpl_dir, p["name_layout"]))
     conn.execute("UPDATE participants SET pdf_file=?, pdf_claimed_at=NULL WHERE id=?", (name, pid))
     conn.commit()
     return name

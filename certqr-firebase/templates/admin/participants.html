@@ -43,7 +43,7 @@
   {% for r in rows %}
   <tr>
     <td><input type="checkbox" name="ids" value="{{ r.id }}" form="zipform" class="sel" aria-label="Select {{ r.full_name }}"></td>
-    <td style="font-weight:500">{{ r.full_name }}</td>
+    <td style="font-weight:500">{{ r.full_name }}{% if r.name_layout %} <a class="ltag" href="{{ url_for('admin_person_design', pid=r.id) }}" title="This certificate has its own name position and style">Custom layout</a>{% endif %}</td>
     <td class="muted">{{ r.email or '—' }}</td>
     <td class="muted small" title="{{ r.created_at }} UTC">{{ r.created_at|localtime }}</td>
     <td><span class="pill {{ r.email_status }}" {% if r.email_error %}title="{{ r.email_error }}"{% endif %}>{{ statuses.get(r.email_status, r.email_status) }}</span>
@@ -64,6 +64,7 @@
             <input type="email" name="email" value="{{ r.email or '' }}" placeholder="Email (optional)" aria-label="Email">
             <button class="btn sm">Save and regenerate{{ ' and resend' if r.email }}</button>
           </form>
+          <a class="btn sm o" href="{{ url_for('admin_person_design', pid=r.id) }}">Adjust name position</a>
           <form method="post" action="{{ url_for('admin_delete_participant', pid=r.id) }}" onsubmit="return confirm('Remove {{ r.full_name|e }}? Their certificate link will stop working.')">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn sm danger">Remove participant</button>
           </form>

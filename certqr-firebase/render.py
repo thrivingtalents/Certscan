@@ -1,6 +1,7 @@
 """Certificate rendering: template processing, name stamping, previews and QR codes."""
 import gc
 import io
+import json
 import re
 import threading
 from pathlib import Path
@@ -227,6 +228,29 @@ def name_lines(text, font, size, max_w):
     return lines, size2 * min(1, max_w / widest)
 
 
+# the session settings a participant can have their own copy of
+LAYOUT_KEYS = ("name_x", "name_y", "name_w", "name_size", "name_font", "name_color", "name_align", "name_case")
+
+
+def with_layout(ev, layout):
+    """The session's settings with one participant's own name layout on top.
+
+    layout is that participant's stored JSON (or a dict); empty means they follow the session's design.
+    """
+    if not layout:
+        return ev
+    if isinstance(layout, str):
+        try:
+            layout = json.loads(layout)
+        except ValueError:
+            return ev
+    if not isinstance(layout, dict):
+        return ev
+    merged = dict(ev)
+    merged.update({k: layout[k] for k in LAYOUT_KEYS if layout.get(k) is not None})
+    return merged
+
+
 def _draw_text_layer(c, ev, name):
     W, H = ev["page_w"], ev["page_h"]
     font = _font(ev["name_font"])
@@ -255,10 +279,11 @@ def _draw_text_layer(c, ev, name):
             c.drawCentredString(cx, baseline, line)
 
 
-def render_certificate(ev, name, template_dir):
-    """Return PDF bytes for one participant."""
+def render_certificate(ev, name, template_dir, layout=None):
+    """Return PDF bytes for one participant. layout: their own name layout, if they have one."""
     out = io.BytesIO()
-    render_many(ev, [name], template_dir, out, title=f"Certificate - {format_name(name, ev['name_case'])}")
+    case = with_layout(ev, layout)["name_case"]
+    render_many(ev, [(name, layout)], template_dir, out, title=f"Certificate - {format_name(name, case)}")
     # For a JPEG design (every uploaded PNG/JPG is stored as one) reportlab leaves the decoded picture, about
     # 30 MB for an A4 design, in a reference cycle that Python clears only now and then. Making a few hundred
     # imported certificates in a row then piled up gigabytes and the server ran out of memory. Clearing it
@@ -270,6 +295,7 @@ def render_certificate(ev, name, template_dir):
 def render_many(ev, names, template_dir, out, title=None):
     """Write one PDF with a certificate page per name to the file object out.
 
+    Each item of names is a name, or (name, layout) for a participant with their own name layout.
     The design is stored once and shared by every page, so a few hundred pages stay small.
     """
     if not ev["template_file"]:
@@ -286,10 +312,11 @@ def render_many(ev, names, template_dir, out, title=None):
         c.beginForm("design")
         c.drawImage(ImageReader(str(tpl_path)), 0, 0, width=W, height=H)
         c.endForm()
-    for name in names:
+    for item in names:
+        name, layout = item if isinstance(item, tuple) else (item, None)
         if ev["template_kind"] == "image":
             c.doForm("design")
-        _draw_text_layer(c, ev, name)
+        _draw_text_layer(c, with_layout(ev, layout), name)
         c.showPage()
     c.save()
     if ev["template_kind"] != "pdf":
