@@ -36,8 +36,11 @@ PLACEHOLDERS = ("{name}", "{session}", "{client}", "{date}", "{download_link}")
 NO_REPLY_NOTE = "This is an automated email. Please don't reply to it."
 
 # in the message an admin writes: [text](https://...) is a link, {picture:<key>} is a picture they uploaded,
-# and any other web address becomes clickable
-LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\((https?://[^\s()<>]+)\)|(https?://[^\s<>\"'\[\]]+)|\{picture:([0-9a-f]{12})\}")
+# and any other web address becomes clickable. A picture can carry its size and position:
+# {picture:<key>:<width as % of the email>:<left|center|right>}
+LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\((https?://[^\s()<>]+)\)|(https?://[^\s<>\"'\[\]]+)"
+                     r"|\{picture:([0-9a-f]{12})(?::(\d{1,3}))?(?::(left|center|right))?\}")
+EMAIL_WIDTH = 640  # px, the width of the email's text column (wrap_html)
 PICTURE_DIR = "email-pictures"
 PICTURE_TYPES = {"jpg": ("image", "jpeg"), "png": ("image", "png"), "gif": ("image", "gif")}
 
@@ -77,12 +80,20 @@ def body_html(body, picture_src):
             out.append(f'<a href="{html.escape(url)}" style="color:#4B3BE0">{html.escape(url)}</a>{html.escape(tail)}')
         else:
             src = picture_src(m.group(4))
-            if src:
+            if src and m.group(5):
+                # a set size: a share of the email's width (the width attribute is for Outlook, which ignores
+                # percentages), lined up left, centre or right
+                pct = min(100, max(10, int(m.group(5))))
+                align = m.group(6) or "left"
+                out.append(f'<div style="text-align:{align};margin:6px 0"><img src="{html.escape(src)}" alt="" '
+                           f'width="{round(EMAIL_WIDTH * pct / 100)}" style="display:inline-block;width:{pct}%;'
+                           f'max-width:100%;height:auto;border:0"></div>')
+            elif src:
                 out.append(f'<img src="{html.escape(src)}" alt="" style="display:block;max-width:100%;height:auto;'
                            f'border:0;margin:6px 0">')
     out.append(html.escape(body[pos:]))
     # a picture is a block of its own, so the line break after it isn't needed as well
-    joined = re.sub(r"(<img [^>]+>)\n", r"\1", "".join(out))
+    joined = re.sub(r"(<img [^>]+>(?:</div>)?)\n", r"\1", "".join(out))
     return joined.replace("\n", "<br>")
 
 

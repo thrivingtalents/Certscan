@@ -786,9 +786,17 @@ def create_app(overrides=None):
         ev = event_by_id(event_id)
         link = f"{app.config['BASE_URL']}/r/{ev['slug']}"
         if fmt == "png":
-            return Response(render.qr_png(link, box=24), mimetype="image/png",
-                            headers={"Content-Disposition": f'attachment; filename="qr-{ev["slug"]}.png"'})
-        abort(404)
+            data, mime = render.qr_png(link, box=24), "image/png"
+        elif fmt == "pdf":
+            data, mime = render.qr_poster_pdf(ev, link), "application/pdf"
+        elif fmt == "pptx":
+            data = render.qr_slide_pptx(ev, link)
+            mime = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        else:
+            abort(404)
+        name = {"png": "qr", "pdf": "qr-poster", "pptx": "qr-slide"}[fmt]
+        return Response(data, mimetype=mime,
+                        headers={"Content-Disposition": f'attachment; filename="{name}-{ev["slug"]}.{fmt}"'})
 
     @app.post("/admin/sessions/<int:event_id>/toggle")
     @admin_required
