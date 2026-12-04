@@ -741,9 +741,6 @@ def create_app(overrides=None):
         if fmt == "png":
             return Response(render.qr_png(link, box=24), mimetype="image/png",
                             headers={"Content-Disposition": f'attachment; filename="qr-{ev["slug"]}.png"'})
-        if fmt == "svg":
-            return Response(render.qr_svg(link), mimetype="image/svg+xml",
-                            headers={"Content-Disposition": f'attachment; filename="qr-{ev["slug"]}.svg"'})
         abort(404)
 
     @app.post("/admin/sessions/<int:event_id>/toggle")

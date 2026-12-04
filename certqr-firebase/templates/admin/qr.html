@@ -9,13 +9,11 @@
       <div class="posterlogo"><img src="{{ url_for('static', filename='brand/logo.png') }}" alt="Thriving Talents"></div>
       <div class="ev-name">{{ ev.name }}</div>
       <h2>Scan to get your<br>E-Certificate</h2>
-      {% if land %}<div class="link">{{ link }}</div>
-      {% if ev.access_code %}<div class="code">Attendance code: <b>{{ ev.access_code }}</b></div>{% endif %}{% endif %}
+      {% if land and ev.access_code %}<div class="code">Attendance code: <b>{{ ev.access_code }}</b></div>{% endif %}
     </div>
     <div class="pqr">
       <div class="qr">{{ qr_svg|safe }}</div>
-      {% if not land %}<div class="link">{{ link }}</div>
-      {% if ev.access_code %}<div class="code">Attendance code: <b>{{ ev.access_code }}</b></div>{% endif %}{% endif %}
+      {% if not land and ev.access_code %}<div class="code">Attendance code: <b>{{ ev.access_code }}</b></div>{% endif %}
     </div>
   </div>
   <div class="stack noprint">
@@ -35,11 +33,10 @@
       </form>
       <div class="row">
         <a class="btn" href="{{ url_for('admin_qr_file', event_id=ev.id, fmt='png') }}">Download PNG</a>
-        <a class="btn o" href="{{ url_for('admin_qr_file', event_id=ev.id, fmt='svg') }}">Download SVG</a>
         <button class="btn o" type="button" onclick="window.print()">Print poster</button>
         <a class="btn o" href="{{ link }}" target="_blank">Open session page</a>
       </div>
-      <p class="hint">Use the SVG for large prints such as banners; it stays sharp at any size. Test the QR with your own phone before printing.</p>
+      <p class="hint">The PNG is large enough for posters and banners. Test the QR with your own phone before printing.</p>
     </div>
     <form method="post" class="card pad">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="layout">

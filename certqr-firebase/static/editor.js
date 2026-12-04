@@ -181,22 +181,6 @@
   });
 
   // ---------------------------------------------------------------- help for first-time users
-  const steps = [...document.querySelectorAll(".dstep")];
-  const setStep = (n) => steps.forEach(b => b.classList.toggle("on", b.dataset.step === String(n)));
-  setStep(1);
-  steps.forEach(b => b.addEventListener("click", () => {
-    const n = b.dataset.step;
-    setStep(n);
-    $("step" + n).scrollIntoView({ behavior: "smooth", block: "center" });
-    if (n === "1") box.focus({ preventScroll: true });
-    if (n === "3") $("pdfBtn").focus({ preventScroll: true });
-  }));
-  box.addEventListener("pointerdown", () => setStep(1));
-  box.addEventListener("keydown", () => setStep(1));
-  $("step2").addEventListener("input", () => setStep(2));
-  $("step2").addEventListener("click", () => setStep(2));
-  $("step3").addEventListener("focusin", () => setStep(3));
-
   // a hint on the name box until the admin has moved it once
   const hint = $("dragHint");
   let hintSeen = false;
@@ -208,12 +192,6 @@
   };
   box.addEventListener("pointerdown", hideHint);
   box.addEventListener("keydown", hideHint);
-
-  // sample names: one short, one long enough to go onto two lines
-  document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
-    sample.value = c.dataset.name;
-    sample.dispatchEvent(new Event("input"));
-  }));
 
   $("centreBtn").addEventListener("click", () => {
     st.x = 0.5;

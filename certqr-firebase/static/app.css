@@ -54,7 +54,7 @@
   --ok:#031966;--ok-soft:color-mix(in srgb,#031966 8%,#ffffff);--ok-ink:#031966;
   --warn:#ffa71e;--warn-soft:color-mix(in srgb,#ffa71e 18%,#ffffff);--warn-ink:#031966;
   --bad:#ffa71e;--bad-soft:color-mix(in srgb,#ffa71e 18%,#ffffff);--bad-ink:#031966;
-  --on-navy:color-mix(in srgb,#ffffff 78%,#031966);
+  --on-navy:#ffffff;  /* all text on a navy box is plain white */
   --r:10px;--serif:Georgia,"CQ Serif Bold","Times New Roman",serif;
 }
 *{box-sizing:border-box}
@@ -466,26 +466,15 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,#
 .main>.sunband:first-child,.main>.sessbar:first-child{margin-top:-28px}
 @media (max-width:900px){.main>.sunband:first-child,.main>.sessbar:first-child{margin-top:-20px}}
 
-/* ================================================================ certificate design page: three numbered steps
-   (place, style, save) so a first-time admin can see what to do next */
-.dsteps{list-style:none;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.dstep{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#ffffff;border:2px solid transparent;border-radius:12px;padding:12px 16px;cursor:pointer;font:inherit;color:var(--navy)}
-.dstep:hover{border-color:var(--line2)}
-.dstep.on{border-color:var(--orange)}
-.dstep:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
-.dstep i,.stephead i{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--navy);color:#ffffff;font:700 15px/1 Poppins,sans-serif}
-.dstep.on i{background:var(--orange);color:var(--navy)}
-.dstep b{display:block;font-size:14.5px}
-.dstep small{display:block;font-size:12.5px;color:var(--muted);line-height:1.4}
-.stephead{display:flex;align-items:center;gap:10px;font-size:19px;margin:0}
-.stephead i{width:28px;height:28px;font-size:13.5px}
+/* ================================================================ certificate design page: save actions on top,
+   a large name box to try names, the certificate, and the style panel */
 .stage{background:#ffffff;border:0;border-radius:12px;padding:18px}
-.stagehead{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-bottom:14px}
-.tryname{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
-.tryname label{font-size:12.5px;font-weight:600;color:var(--muted)}
-.tryname input[type=text]{width:220px;height:36px;font-size:13.5px}
-.chip{height:32px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line2);background:#ffffff;color:var(--navy);font:500 12.5px Poppins,sans-serif;cursor:pointer}
-.chip:hover{border-color:var(--navy)}
+.namefield{background:color-mix(in srgb,#ffa71e 16%,#ffffff);border-radius:12px;padding:14px 16px 16px;margin-bottom:16px}
+.namefield label{display:block;font:700 15px/1.3 Poppins,sans-serif;color:var(--navy);margin-bottom:10px}
+.nameinput{position:relative}
+.nameinput svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);color:var(--navy);pointer-events:none}
+.nameinput input[type=text]{width:100%;height:56px;padding:0 16px 0 50px;font:600 19px Poppins,sans-serif;color:var(--navy);background:#ffffff;border:2.5px solid var(--navy);border-radius:12px}
+.nameinput input[type=text]:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 4px var(--orange)}
 .canvas{border-radius:6px;background:var(--soft)}
 .namebox{border-color:var(--orange);border-width:2.5px;background:color-mix(in srgb,#ffa71e 14%,transparent)}
 .namebox:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
@@ -508,16 +497,20 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px color-mix(in srgb,#
 .colorrow input[type=color]{width:52px;height:44px;cursor:pointer}
 .colorrow .mono{font-size:13px;font-weight:600}
 .iconseg span{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.savebar{position:sticky;bottom:0;z-index:4;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:22px -34px -60px;padding:14px 34px;background:#ffffff;border-top:3px solid var(--orange);box-shadow:0 -8px 24px color-mix(in srgb,#031966 10%,transparent)}
+.savebar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin:0 0 20px;padding:12px 16px;background:#ffffff;border-radius:12px;border-bottom:3px solid var(--orange);box-shadow:0 8px 24px color-mix(in srgb,#031966 10%,transparent)}
 .savestate{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--muted)}
 .savestate::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--navy)}
 .savestate.dirty{color:var(--navy)}
 .savestate.dirty::before{background:var(--orange);box-shadow:0 0 0 4px color-mix(in srgb,#ffa71e 30%,transparent)}
 @media (max-width:900px){
-  .dsteps{grid-template-columns:1fr;gap:8px}
-  .dstep small{display:none}
-  .tryname{margin-left:0}
-  .tryname input[type=text]{width:100%}
-  .savebar{margin:18px -16px -50px;padding:12px 16px}
-  .savebar .stephead{display:none}
+  .savebar{position:static}
+  .nameinput input[type=text]{height:52px;font-size:17px}
 }
+
+/* ================================================================ white text on every navy box (buttons too) */
+.btn,.btn:hover{color:#ffffff}
+.btn.o,.btn.danger{color:var(--navy)}
+.btn.o:hover{color:var(--navy)}
+.sessbar .tabs a{opacity:1}
+.sessbar .tabs a:not(.on){font-weight:600}
+.side .btn,.side .btn:hover{color:var(--navy)}
