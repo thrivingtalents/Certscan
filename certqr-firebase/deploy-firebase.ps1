@@ -115,6 +115,21 @@ foreach ($secret in @("certqr-secret-key", "certqr-admin-password")) {
 }
 }
 
+# ---------------------------------------------------------------- order of the two parts
+# The app's pages link to its stylesheet and scripts by a stamp of their contents (asset() in app.py).
+# Uploading those files to Firebase Hosting first means the new pages never go live before the files
+# they link to: otherwise, for the 2-3 minutes the app takes to build, new pages showed without their
+# new look. Hosting forwards requests to the Cloud Run service, so on the very first deploy (no service
+# yet) Hosting has to come after the app.
+function Publish-Hosting {
+    Invoke-Step "Building the Firebase Hosting folder" { python tools/build_public.py }
+    Invoke-Step "Deploying Firebase Hosting (stylesheet, scripts, fonts, logo)" {
+        npx --yes firebase-tools@latest deploy --only hosting --project $ProjectId
+    }
+}
+$serviceExists = Test-Quiet { gcloud run services describe $Service --project $ProjectId --region $Region --format="value(metadata.name)" }
+if ($serviceExists) { Publish-Hosting }
+
 # ---------------------------------------------------------------- app on Cloud Run
 # --update-env-vars keeps settings that aren't listed here, such as a BASE_URL set by an earlier deploy
 $envVars = "DATA_DIR=/var/data,DB_PATH=/var/lib/certqr/certqr.db,LITESTREAM_BUCKET=$Bucket,FIREBASE_PROJECT=$ProjectId,APP_NAME=$AppName,DISPLAY_TZ=$DisplayTz"
@@ -138,9 +153,8 @@ Invoke-Step "Building and deploying the app to Cloud Run (takes 3-6 minutes)" {
         @extra --quiet
 }
 
-# ---------------------------------------------------------------- Firebase Hosting
-Invoke-Step "Building the Firebase Hosting folder" { python tools/build_public.py }
-Invoke-Step "Deploying Firebase Hosting" { npx --yes firebase-tools@latest deploy --only hosting --project $ProjectId }
+# ---------------------------------------------------------------- Firebase Hosting, on the first deploy
+if (-not $serviceExists) { Publish-Hosting }
 
 $site = if ($BaseUrl) { $BaseUrl.TrimEnd('/') } else {
     $svc = (gcloud run services describe $Service --project $ProjectId --region $Region --format=json 2>$null) -join "`n" | ConvertFrom-Json
