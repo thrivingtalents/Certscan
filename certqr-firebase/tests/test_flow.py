@@ -694,7 +694,9 @@ def test_client_search_qr_and_email_extras():
         # a client name is saved, shown on the session card and searchable
         t = csrf(admin, f"/admin/sessions/{ev_id}/edit")
         page = admin.get(f"/admin/sessions/{ev_id}/edit").get_data(as_text=True)
-        assert "Start from a sample" in page and "Session link" in page and "Registration" not in page
+        assert "Start from a sample" not in page and "Session link" in page and "Registration" not in page
+        # the default thank-you text is filled in as editable text, not a grey hint
+        assert 'value="You&#39;re all set"' in page and 'value="Certificate ready, {first_name}!"' in page
         # one card per section, a menu to jump between them, the save button on top
         for sec in ("sec-details", "sec-signup", "sec-design", "sec-email", "sec-done"):
             assert f'id="{sec}"' in page and f'href="#{sec}"' in page
@@ -718,11 +720,13 @@ def test_client_search_qr_and_email_extras():
             "csrf_token": t, "send_email": "1",
             "file": (io.BytesIO(b"Name,Email\nSiti Zulaikha,siti@example.com\n"), "n.csv")},
             content_type="multipart/form-data")
+        # the search finds sessions by session or client name, not by participant
         found = admin.get("/admin?q=zulaikha").get_data(as_text=True)
-        assert "Siti Zulaikha" in found and "Petronas" in found and "Leadership Bootcamp" in found
-        assert "Siti Zulaikha" not in admin.get("/admin?q=nobody-like-this").get_data(as_text=True)
+        assert "Siti Zulaikha" not in found and "Leadership Bootcamp" not in found and "0 sessions" in found
+        assert "Leadership Bootcamp" not in admin.get("/admin?q=siti%40example.com").get_data(as_text=True)
         assert "Leadership Bootcamp" in admin.get("/admin?q=petro").get_data(as_text=True)  # by client name
-        assert "Siti Zulaikha" not in admin.get("/admin?q=%25").get_data(as_text=True)  # % is searched literally
+        assert "Leadership Bootcamp" in admin.get("/admin?q=bootcamp").get_data(as_text=True)  # by session name
+        assert "Leadership Bootcamp" not in admin.get("/admin?q=%25").get_data(as_text=True)  # % is searched literally
 
         # the QR link can be changed on the QR page, and the poster can be landscape
         t = csrf(admin, f"/admin/sessions/{ev_id}/qr")

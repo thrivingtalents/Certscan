@@ -278,7 +278,6 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 .linkpanel .err{color:var(--bad);font-size:12.5px;margin-top:6px}
 .mailpics{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .mailpics:empty{display:none}
-.samples{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding:12px;background:var(--accent-soft);border-radius:var(--r)}
 .mailprev{max-width:720px;margin:28px auto;padding:0 16px}
 .mailprev .card{overflow:hidden}
 .mailhead{padding:18px 22px;border-bottom:1px solid var(--line);background:var(--soft)}
@@ -363,7 +362,6 @@ input[type=text],input[type=email],input[type=url],input[type=password],input[ty
 .ev .stats{border-top:1px solid var(--line)}
 .ev .stats b{font-family:var(--serif)}
 th{background:var(--soft);color:var(--ink);font-weight:700;font-size:11.5px;letter-spacing:.5px;text-transform:uppercase}
-.samples{background:var(--warn-soft)}
 
 /* QR poster, phone pages */
 .poster .ev-name,.poster .link{color:var(--on-navy)}

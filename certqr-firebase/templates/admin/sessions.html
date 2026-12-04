@@ -3,11 +3,11 @@
 {% block main %}
 <section class="sunband">
 <div class="sunband-in">
-<h2>Find a certificate</h2>
+<h2>Find a session</h2>
 <form class="pagesearch" method="get" action="{{ url_for('admin_home') }}" role="search">
   <div class="searchbox">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-    <input type="search" name="q" value="{{ q }}" placeholder="Find a certificate by participant name, email, session or client" aria-label="Find a certificate by participant name, email, session or client">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search by session or client name" aria-label="Search by session or client name">
   </div>
   <button class="btn">Search</button>
   {% if q %}<a class="btn o" href="{{ url_for('admin_home') }}">Clear</a>{% endif %}
@@ -18,7 +18,7 @@
 <div class="evcol">
 <div class="head">
   {% if q %}
-  <div><h1>Results for “{{ q }}”</h1><div class="sub">{{ found|length }}{{ '+' if found|length >= 200 }} certificate{{ '' if found|length == 1 else 's' }} · {{ events|length }} session{{ '' if events|length == 1 else 's' }}</div></div>
+  <div><h1>Results for “{{ q }}”</h1><div class="sub">{{ events|length }} session{{ '' if events|length == 1 else 's' }}</div></div>
   {% else %}
   <div><h1>Sessions</h1><div class="sub">{{ events|length }} session{{ '' if events|length == 1 else 's' }} · {{ total_sent }} certificates sent{% if not smtp %} · <a href="{{ url_for('admin_email') }}">Outbox mode: emails aren't being sent yet</a>{% endif %}</div></div>
   {% endif %}
@@ -26,31 +26,6 @@
   <a class="btn" href="{{ url_for('admin_new') }}">+ New session</a>
 </div>
 
-{% if q %}
-<h2 class="sectitle">Certificates</h2>
-<div class="card tablewrap" style="margin-bottom:28px">
-{% if found %}
-<table>
-  <thead><tr><th>Name on certificate</th><th>Client</th><th>Session</th><th>Email</th><th>Email status</th><th style="width:1%"></th></tr></thead>
-  <tbody>
-  {% for r in found %}
-  <tr>
-    <td style="font-weight:500">{{ r.full_name }}</td>
-    <td>{{ r.client_name or '—' }}</td>
-    <td><a href="{{ url_for('admin_participants', event_id=r.event_id, q=q) }}">{{ r.session_name }}</a></td>
-    <td class="muted">{{ r.email or '—' }}</td>
-    <td><span class="pill {{ r.email_status }}">{{ statuses.get(r.email_status, r.email_status) }}</span></td>
-    <td><div class="row" style="flex-wrap:nowrap;gap:6px">
-      <a class="btn sm" href="{{ url_for('admin_pdf', pid=r.id) }}?dl=1">Download</a>
-      <a class="btn sm o" href="{{ url_for('admin_pdf', pid=r.id) }}" target="_blank">View</a></div></td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}<div class="empty" style="padding:28px 20px"><p class="muted">No certificate matches “{{ q }}” by name, email, session or client.</p></div>{% endif %}
-</div>
-<h2 class="sectitle">Sessions</h2>
-{% endif %}
 
 {% if not events %}
 <div class="card empty">
