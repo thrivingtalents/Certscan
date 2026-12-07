@@ -65,7 +65,7 @@ def test_full_flow():
         png = (ROOT / "samples" / "sample-template.png").read_bytes()
         r = admin.post("/admin/sessions/new", data={
             "csrf_token": t, "name": "Digital Skills Workshop 2026", "client_name": "Acme", "event_date": "27 September 2026",
-            "slug": "", "status": "open", "email_subject": "Your certificate — {session}",
+            "slug": "", "status": "open", "email_subject": mailer.DEFAULT_SUBJECT,
             "email_body": mailer.DEFAULT_BODY, "template": (io.BytesIO(png), "cert.png")},
             content_type="multipart/form-data")
         assert r.status_code == 302 and "/design" in r.headers["Location"], r.get_data(as_text=True)[:500]
@@ -117,7 +117,7 @@ def test_full_flow():
         assert r.status_code == 302 and "/done/" in r.headers["Location"]
         done_url = r.headers["Location"]
         code, token = done_url.rstrip("/").split("/")[-2:]
-        assert "Certificate ready" in user.get(done_url).get_data(as_text=True)
+        assert "Hi " in user.get(done_url).get_data(as_text=True)
 
         # PDF contains the formatted name and no certificate ID
         pdf = user.get(f"/c/{code}/{token}")
@@ -133,7 +133,7 @@ def test_full_flow():
         assert len(emls) == 1
         msg = BytesParser(policy=policy.default).parsebytes(emls[0].read_bytes())
         assert msg["To"] == "aisyah@example.com"
-        assert msg["Subject"] == "Your certificate — Digital Skills Workshop 2026"
+        assert msg["Subject"] == "Your E-Certificate — Digital Skills Workshop 2026"
         atts = [p for p in msg.iter_attachments()]
         assert atts and atts[0].get_content_type() == "application/pdf"
         body_text = msg.get_body(("plain",)).get_content()
@@ -149,7 +149,7 @@ def test_full_flow():
             r = other.post(url + "/confirm", data={"csrf_token": t})
             assert r.status_code == 302 and "/done/" in r.headers["Location"] and token not in r.headers["Location"]
             page = other.get(r.headers["Location"]).get_data(as_text=True)
-            assert f"Certificate ready, {who.split()[0]}!" in page
+            assert f"Hi {who.split()[0]}!" in page
         assert drain(app) == 2
         # "send it again" has no limit
         t = csrf(user, done_url)
@@ -481,7 +481,7 @@ def test_thank_you_page():
                     done_show_download="1", csrf_token=csrf(admin, edit))
         admin.post(edit, data=form)
         page = user.get(done_url).get_data(as_text=True)
-        assert "You&#39;re all set" in page and "Certificate ready, Ali!" in page and "Download PDF" in page
+        assert "Thank You!" in page and "Hi Ali!" in page and "within 10 minutes" in page and "Download PDF" in page
         print("thank-you page checks passed")
 
 
@@ -696,7 +696,7 @@ def test_client_search_qr_and_email_extras():
         page = admin.get(f"/admin/sessions/{ev_id}/edit").get_data(as_text=True)
         assert "Start from a sample" not in page and "Session link" in page and "Registration" not in page
         # the default thank-you text is filled in as editable text, not a grey hint
-        assert 'value="You&#39;re all set"' in page and 'value="Certificate ready, {first_name}!"' in page
+        assert 'value="Thank You!"' in page and 'value="Hi {first_name}!"' in page and "within 10 minutes" in page
         # one card per section, a menu to jump between them, the save button on top
         for sec in ("sec-details", "sec-signup", "sec-design", "sec-email", "sec-done"):
             assert f'id="{sec}"' in page and f'href="#{sec}"' in page

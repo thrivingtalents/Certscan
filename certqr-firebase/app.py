@@ -124,8 +124,9 @@ def event_by_slug(slug):
     return ev
 
 
-DONE_DEFAULTS = {"done_heading": "You're all set", "done_title": "Certificate ready, {first_name}!",
-                 "done_message": ""}
+DONE_DEFAULTS = {"done_heading": "Thank You!", "done_title": "Hi {first_name}!",
+                 "done_message": "Thank you for joining us! You should receive an email with your E-Certificate "
+                                 "within 10 minutes. Have a great day ahead!"}
 DONE_PLACEHOLDERS = ("{name}", "{first_name}", "{session}", "{client}", "{date}")
 # email_status values, with the label the admin panel shows
 EMAIL_STATUSES = {"sent": "Sent", "queued": "Queued", "sending": "Sending", "failed": "Failed", "none": "Not emailed"}
