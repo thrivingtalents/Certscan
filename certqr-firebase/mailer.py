@@ -26,11 +26,12 @@ from db import connect, db_path, now_iso
 
 log = logging.getLogger("certqr.mail")
 
-DEFAULT_SUBJECT = "Your certificate — {session}"
+DEFAULT_SUBJECT = "Your E-Certificate — {session}"
 DEFAULT_BODY = (
     "Hi {name},\n\n"
-    "Thank you for joining {session}. Your certificate of participation is attached to this email.\n\n"
-    "You can also download it any time here:\n{download_link}\n"
+    "Thank you for attending {session}. Your E-Certificate is attached in this email.\n\n"
+    "You can also download it here:\n{download_link}\n\n"
+    "Hope to see you again in the next session!\n"
 )
 PLACEHOLDERS = ("{name}", "{session}", "{client}", "{date}", "{download_link}")
 NO_REPLY_NOTE = "This is an automated email. Please don't reply to it."
