@@ -144,6 +144,22 @@ def migrate(conn):
         conn.execute("ALTER TABLE participants ADD COLUMN pdf_claimed_at TEXT")
     if "name_layout" not in {r["name"] for r in conn.execute("PRAGMA table_info(participants)")}:
         conn.execute("ALTER TABLE participants ADD COLUMN name_layout TEXT")
+    if conn.execute("PRAGMA user_version").fetchone()[0] < 1:
+        # Once only: sessions still holding the old default wording are blanked, so they use the current
+        # default email and thank-you text. Wording an admin changed is left alone.
+        for column, old in OLD_DEFAULTS:
+            conn.execute(f"UPDATE events SET {column}=NULL WHERE rtrim({column}, char(9,10,13,32)) = ?", (old,))
+        conn.execute("PRAGMA user_version = 1")
+
+
+# the default wording before December 2026, as sessions saved it
+OLD_DEFAULTS = (
+    ("email_subject", "Your certificate — {session}"),
+    ("email_body", "Hi {name},\n\nThank you for joining {session}. Your certificate of participation is attached "
+                   "to this email.\n\nYou can also download it any time here:\n{download_link}"),
+    ("done_heading", "You're all set"),
+    ("done_title", "Certificate ready, {first_name}!"),
+)
 
 
 def init_db(app):

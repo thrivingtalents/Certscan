@@ -532,6 +532,47 @@ def test_upgrade_old_database():
         print("upgrade checks passed")
 
 
+def test_old_default_wording_replaced():
+    """Sessions saved with the old default wording switch to the new defaults once; custom wording stays."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        app = make_app(tmp)
+        conn = connect(Path(tmp) / "certqr.db")
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        old_body = ("Hi {name},\n\nThank you for joining {session}. Your certificate of participation is attached "
+                    "to this email.\n\nYou can also download it any time here:\n{download_link}\n")
+        add = ("INSERT INTO events (slug, name, email_subject, email_body, done_heading, done_title, done_message, "
+               "created_at) VALUES (?,?,?,?,?,?,?, '2026-01-01')")
+        conn.execute(add, ("old", "Old", "Your certificate — {session}", old_body + "\n", "You're all set",
+                           "Certificate ready, {first_name}!", ""))
+        conn.execute(add, ("custom", "Custom", "Hello {session}", "My own text", "Terima kasih!", "Hi {name}",
+                           "Custom message"))
+        conn.execute("PRAGMA user_version = 0")  # as on a database made before this change
+        conn.commit()
+        conn.close()
+        make_app(tmp)
+        conn = connect(Path(tmp) / "certqr.db")
+        rows = {r["slug"]: r for r in conn.execute("SELECT * FROM events")}
+        assert [rows["old"][k] for k in ("email_subject", "email_body", "done_heading", "done_title")] == [None] * 4
+        assert (rows["custom"]["email_subject"], rows["custom"]["done_heading"]) == ("Hello {session}", "Terima kasih!")
+        # a session an admin later sets back to the old wording keeps it: the update runs only once
+        conn.execute("UPDATE events SET done_heading=\"You're all set\" WHERE slug='old'")
+        conn.commit()
+        conn.close()
+        app = make_app(tmp)
+        conn = connect(Path(tmp) / "certqr.db")
+        assert conn.execute("SELECT done_heading FROM events WHERE slug='old'").fetchone()[0] == "You're all set"
+        ev = conn.execute("SELECT * FROM events WHERE slug='custom'").fetchone()
+        conn.close()
+        # the old session now shows the new defaults in the email and the thank-you page
+        with app.app_context():
+            from app import done_texts
+            old = connect(Path(tmp) / "certqr.db").execute("SELECT * FROM events WHERE slug='old'").fetchone()
+            texts = done_texts(old, "Ali Bin Abu")
+            assert texts["title"] == "Hi Ali!" and "within 10 minutes" in texts["message"]
+            assert done_texts(ev, "Ali")["message"] == "Custom message"
+        assert mailer.DEFAULT_SUBJECT.startswith("Your E-Certificate")
+
+
 def pdf_fonts(data):
     """Names of the fonts embedded in a PDF's first page."""
     page = PdfReader(io.BytesIO(data)).pages[0]

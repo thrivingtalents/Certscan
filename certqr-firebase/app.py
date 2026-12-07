@@ -509,7 +509,9 @@ def create_app(overrides=None):
                                     "done_heading": "", "done_title": "", "done_message": "",
                                     "done_button_label": "", "done_button_url": "",
                                     "done_show_download": 1, "done_show_view": 1}
-        for key, default in DONE_DEFAULTS.items():  # show the default thank-you text as editable text
+        # show the default email and thank-you text as editable text
+        for key, default in (*DONE_DEFAULTS.items(), ("email_subject", mailer.DEFAULT_SUBJECT),
+                             ("email_body", mailer.DEFAULT_BODY)):
             form[key] = form[key] or default
         errors = {}
         if request.method == "POST":
