@@ -1218,6 +1218,16 @@ def create_app(overrides=None):
             abort(404)
         return send_file(path, max_age=86400)
 
+    @app.get("/email-pictures/<name>")
+    def email_picture(name):
+        """A picture as it shows in sent emails. Open to anyone with the address: the key is random and the
+        picture is already in the emails."""
+        key, _, ext = name.partition(".")
+        path = mailer.picture_file(picture_dir, key)
+        if path is None or path.suffix != "." + ext:
+            abort(404)
+        return send_file(path, max_age=30 * 86400)
+
     @app.post("/admin/email-preview")
     @admin_required
     def admin_email_preview():

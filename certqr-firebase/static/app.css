@@ -274,8 +274,6 @@ td input[type=checkbox],th input[type=checkbox]{width:16px;height:16px;accent-co
 
 /* ---------- certificate email ---------- */
 .mailtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.linkpanel{background:var(--soft);border:1.5px solid var(--line2);border-radius:var(--r);padding:12px;margin-bottom:8px}
-.linkpanel .err{color:var(--bad);font-size:12.5px;margin-top:6px}
 .mailpics{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
 .mailpics:empty{display:none}
 .mailprev{max-width:720px;margin:28px auto;padding:0 16px}
@@ -389,7 +387,7 @@ th{background:var(--soft);color:var(--ink);font-weight:700;font-size:11.5px;lett
 /* ================================================================ three-colour palette fixes: orange is for fills,
    borders and dots only (orange text on white is too faint to read) */
 .btn.danger,.btn.danger-hover:hover{color:var(--navy);border-color:var(--orange);background:var(--bad-soft)}
-.field .err,.linkpanel .err{color:var(--bad-ink);font-weight:600}
+.field .err,.piclinkwrap .err{color:var(--bad-ink);font-weight:600}
 .field.has-err input{border-color:var(--orange);box-shadow:0 0 0 3px var(--bad-soft)}
 .flash{border-left-width:5px}
 .flash.ok{border-color:var(--navy)}
@@ -573,6 +571,10 @@ details.fix[open]>a.btn{display:flex;justify-content:center;margin-top:8px;white
 .piccontrols .lbl b{font-weight:700;color:var(--navy)}
 .piccontrols input[type=range]{width:100%;max-width:280px;accent-color:var(--navy)}
 .alignseg{width:240px}
+.piclinkwrap{width:100%;max-width:420px}
+.piclinkwrap .lbl{margin-bottom:4px}
+.piclinkwrap .err{font-size:12.5px;margin-top:4px}
+.picframe.linked img{outline:2px solid var(--navy);outline-offset:2px}
 .alignseg label:has(input:checked){background:var(--navy)}
 .alignseg input:checked+span{color:#ffffff}
 .toggles{display:flex;gap:10px;flex-wrap:wrap}

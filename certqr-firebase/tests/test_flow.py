@@ -753,7 +753,8 @@ def test_client_search_qr_and_email_extras():
         assert bad.status_code == 400
         conn = connect(db_file)
         conn.execute("UPDATE events SET email_body=? WHERE id=?",
-                     (f"Hello {{name}},\n[Feedback form](https://forms.gle/abc)\n{{picture:{key}}}\nBye", ev_id))
+                     (f"Hello {{name}},\n[Feedback form](https://forms.gle/abc)\n"
+                      f"{{picture:{key}:50:center:https://forms.gle/pic}}\nBye", ev_id))
         conn.commit()
         conn.close()
         assert drain(app) == 2  # the certificate is made, then emailed
@@ -762,12 +763,24 @@ def test_client_search_qr_and_email_extras():
         assert msg["Reply-To"] is None and msg["Auto-Submitted"] == "auto-generated"
         html_part = msg.get_body(("html",))
         text_part = msg.get_body(("plain",))
-        assert '<a href="https://forms.gle/abc"' in html_part.get_content() and "cid:" in html_part.get_content()
+        assert '<a href="https://forms.gle/abc"' in html_part.get_content()  # older [text](link) messages still work
+        # the picture is shown from the web (not carried in the email, so there's nothing to download) and
+        # opens its link when clicked
+        pic_url = f"https://cert.test/email-pictures/{key}.jpg"
+        assert re.search(r'<a href="https://forms.gle/pic"[^>]*><img src="' + re.escape(pic_url),
+                         html_part.get_content()) and "cid:" not in html_part.get_content()
         assert "Feedback form (https://forms.gle/abc)" in text_part.get_content()
+        assert "https://forms.gle/pic" in text_part.get_content()  # a linked picture leaves its link in plain text
         assert "picture:" not in text_part.get_content() and "Please don't reply" in text_part.get_content()
-        images = [p for p in msg.walk() if p.get_content_maintype() == "image"]
-        assert len(images) == 1 and images[0]["Content-ID"][1:-1] in html_part.get_content()
+        assert not [p for p in msg.walk() if p.get_content_maintype() == "image"]
         assert [a.get_filename() for a in msg.iter_attachments()] == ["Certificate_Siti_Zulaikha.pdf"]
+        # the picture's address works for anyone (participants aren't signed in); wrong names don't
+        anon = app.test_client()
+        r = anon.get(f"/email-pictures/{key}.jpg")
+        assert r.status_code == 200 and r.mimetype == "image/jpeg" and "attachment" not in r.headers.get(
+            "Content-Disposition", "")
+        assert anon.get(f"/email-pictures/{key}.png").status_code == 404
+        assert anon.get("/email-pictures/000000000000.jpg").status_code == 404
 
         # the email preview uses the form's unsaved text
         t = csrf(admin, f"/admin/sessions/{ev_id}/edit")
@@ -783,6 +796,16 @@ def test_client_search_qr_and_email_extras():
         sized = mailer.body_html(f"{{picture:{key}:500:right}}", lambda k: "x.png")
         assert "text-align:right" in sized and "width:100%" in sized  # sizes are kept between 10% and 100%
         assert mailer.body_text(f"A\n{{picture:{key}:40:center}}\nB") == "A\n\nB\n"
+        # a picture with a link: the link is the picture's size, and a picture without a size can have one too
+        linked = mailer.body_html(f"{{picture:{key}:40:right:https://a.example/f?x=1&y=2}}\nB", lambda k: "x.png")
+        assert ('<a href="https://a.example/f?x=1&amp;y=2" target="_blank" style="display:inline-block;width:40%'
+                in linked and "text-align:right" in linked and linked.endswith("</a></div>B"))
+        unsized = mailer.body_html(f"{{picture:{key}:https://a.example}}", lambda k: "x.png")
+        assert unsized.startswith('<a href="https://a.example" target="_blank"><img src="x.png"')
+        prev = admin.post("/admin/email-preview", data={
+            "csrf_token": t, "name": "Preview Day",
+            "email_body": f"{{picture:{key}:60:left:https://forms.gle/x}}"}).get_data(as_text=True)
+        assert f'<a href="https://forms.gle/x" target="_blank"' in prev and f"/admin/email-pictures/{key}" in prev
 
         # links in a message: trailing full stops stay outside, other HTML is escaped
         html_out = mailer.body_html("Go to https://a.example/x. <script>", lambda k: None)

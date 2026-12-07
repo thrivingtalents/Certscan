@@ -20,35 +20,13 @@
     b.addEventListener("click", () => insertInto(b.dataset.target === "body" ? body : doneBox, b.dataset.insert));
   });
 
-  // ---- links
-  const panel = $("linkPanel"), lnText = $("lnText"), lnUrl = $("lnUrl"), lnErr = $("lnErr");
-  let saved = [0, 0];
-  $("addLink").addEventListener("click", () => {
-    saved = [body.selectionStart, body.selectionEnd];
-    lnText.value = body.value.slice(saved[0], saved[1]).trim();  // selected words become the link text
-    lnUrl.value = ""; lnErr.hidden = true; panel.hidden = false;
-    (lnText.value ? lnUrl : lnText).focus();
-  });
-  $("lnCancel").addEventListener("click", () => { panel.hidden = true; body.focus(); });
-  function insertLink() {
-    let url = lnUrl.value.trim();
-    if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+/.test(url)) url = "https://" + url;
-    if (!/^https?:\/\/\S+$/i.test(url)) { lnErr.hidden = false; lnUrl.focus(); return; }
-    const text = lnText.value.replace(/[\[\]\n]/g, " ").trim();
-    body.selectionStart = saved[0]; body.selectionEnd = saved[1];
-    insertInto(body, text ? `[${text}](${url})` : url);
-    panel.hidden = true;
-  }
-  $("lnInsert").addEventListener("click", insertLink);
-  [lnText, lnUrl].forEach(el => el.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); insertLink(); }   // don't submit the whole form
-    if (e.key === "Escape") { panel.hidden = true; body.focus(); }
-  }));
-
-  // ---- pictures: {picture:KEY} or {picture:KEY:<width %>:<left|center|right>}
+  // ---- pictures: {picture:KEY:<width %>:<left|center|right>:<link opened on click>}, size and later parts optional
   const picFile = $("picFile"), picStatus = $("picStatus"), pics = $("mailPics");
-  const PIC_RE = /\{picture:([0-9a-f]{12})(?::(\d{1,3}))?(?::(left|center|right))?\}/g;
+  const TAIL = String.raw`(?::(\d{1,3}))?(?::(left|center|right))?(?::(https?:\/\/[^\s{}<>"']+))?\}`;
+  const PIC_RE = new RegExp(String.raw`\{picture:([0-9a-f]{12})` + TAIL, "g");
+  const picRe = (key, after = "") => new RegExp(String.raw`\{picture:${key}` + TAIL + after, "g");
   const EMAIL_WIDTH = 640;
+  let saved = [0, 0];
   $("addPic").addEventListener("click", () => { saved = [body.selectionStart, body.selectionEnd]; picFile.click(); });
   picFile.addEventListener("change", async () => {
     const file = picFile.files[0];
@@ -70,80 +48,134 @@
       const pct = img.naturalWidth ? Math.max(10, Math.min(100, Math.round(img.naturalWidth / EMAIL_WIDTH * 20) * 5)) : 100;
       insertInto(body, (before && !before.endsWith("\n") ? "\n" : "") + `{picture:${d.key}:${pct}:center}\n`);
       picStatus.textContent = "";
+      // ready for the link the picture should open
+      const link = pics.querySelector(`[data-key="${d.key}"] .piclink`);
+      if (link) { link.scrollIntoView({ block: "nearest" }); link.focus(); }
     } catch (err) {
       picStatus.textContent = err.message || "Upload failed.";
     }
     picFile.value = "";
   });
 
-  function setPicture(key, pct, align) {
-    const re = new RegExp(`\\{picture:${key}(?::\\d{1,3})?(?::(?:left|center|right))?\\}`, "g");
-    body.value = body.value.replace(re, `{picture:${key}:${pct}:${align}}`);
+  function setPicture(key, pct, align, link) {
+    body.value = body.value.replace(picRe(key), `{picture:${key}:${pct}:${align}${link ? ":" + link : ""}}`);
     body.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
-  // one card per picture in the message: how it sits in the email, its size and position, and Remove
-  let shownKeys = "";
-  function showPictures(force) {
-    const found = new Map();
-    for (const m of body.value.matchAll(PIC_RE)) if (!found.has(m[1])) found.set(m[1], { pct: m[2] ? +m[2] : null, align: m[3] || "left" });
-    const sig = JSON.stringify([...found]);
-    if (sig === shownKeys && !force) return;
-    shownKeys = sig;
-    pics.replaceChildren(...[...found].map(([key, v]) => {
-      const card = document.createElement("div");
-      card.className = "piccard";
-      const frame = document.createElement("div");
-      frame.className = "picframe";
-      const img = document.createElement("img");
-      img.src = window.PICTURE_URL.replace("KEY", key); img.alt = "";
-      frame.append(img);
-
-      const controls = document.createElement("div");
-      controls.className = "piccontrols";
-      const sizeLbl = document.createElement("label");
-      sizeLbl.className = "lbl";
-      const sizeVal = document.createElement("b");
-      sizeLbl.append("Size ", sizeVal);
-      const range = document.createElement("input");
-      range.type = "range"; range.min = 10; range.max = 100; range.step = 5;
-      range.setAttribute("aria-label", "Picture size");
-      const seg = document.createElement("div");
-      seg.className = "seg alignseg";
-      const name = "pa-" + key;
-      [["left", "Left"], ["center", "Centre"], ["right", "Right"]].forEach(([val, label]) => {
-        const l = document.createElement("label");
-        l.innerHTML = `<input type="radio" name="${name}" value="${val}" form="noform"><span>${label}</span>`;
-        seg.append(l);
-      });
-      const del = document.createElement("button");
-      del.type = "button"; del.className = "btn sm o"; del.textContent = "Remove";
-      del.addEventListener("click", () => {
-        body.value = body.value.replace(new RegExp(`\\{picture:${key}(?::\\d{1,3})?(?::(?:left|center|right))?\\}\\n?`, "g"), "");
-        body.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-      controls.append(sizeLbl, range, seg, del);
-      card.append(frame, controls);
-
-      // a picture without a size shows at its own width, up to the email's width
-      let pct = v.pct, align = v.align;
-      const paint = () => {
-        const shown = pct ?? Math.min(100, Math.round((img.naturalWidth || EMAIL_WIDTH) / EMAIL_WIDTH * 100));
-        img.style.width = shown + "%";
-        frame.style.textAlign = align;
-        range.value = shown;
-        sizeVal.textContent = shown + "%";
-        seg.querySelectorAll("input").forEach(r => { r.checked = r.value === align; });
-      };
-      img.addEventListener("load", paint);
-      paint();
-      range.addEventListener("input", () => { pct = +range.value; paint(); setPicture(key, pct, align); });
-      seg.addEventListener("change", (e) => { align = e.target.value; pct = +range.value; paint(); setPicture(key, pct, align); });
-      return card;
-    }));
+  // "forms.gle/abc" becomes "https://forms.gle/abc"; "" means no link; null means it isn't a link
+  function cleanLink(text) {
+    let url = text.trim();
+    if (!url) return "";
+    if (!/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+/.test(url)) url = "https://" + url;
+    return /^https?:\/\/[^\s{}<>"']+$/i.test(url) ? url : null;
   }
-  body.addEventListener("input", () => showPictures(false));
-  showPictures(true);
+
+  // one card per picture in the message: how it sits in the email, its size, position, link, and Remove
+  const cards = new Map();  // key -> {card, update(v)}
+  function readPictures() {
+    const found = new Map();
+    for (const m of body.value.matchAll(PIC_RE)) {
+      if (!found.has(m[1])) found.set(m[1], { pct: m[2] ? +m[2] : null, align: m[3] || "left", link: m[4] || "" });
+    }
+    return found;
+  }
+  function makeCard(key) {
+    const card = document.createElement("div");
+    card.className = "piccard";
+    card.dataset.key = key;
+    const frame = document.createElement("div");
+    frame.className = "picframe";
+    const img = document.createElement("img");
+    img.src = window.PICTURE_URL.replace("KEY", key); img.alt = "";
+    frame.append(img);
+
+    const controls = document.createElement("div");
+    controls.className = "piccontrols";
+    const sizeLbl = document.createElement("label");
+    sizeLbl.className = "lbl";
+    const sizeVal = document.createElement("b");
+    sizeLbl.append("Size ", sizeVal);
+    const range = document.createElement("input");
+    range.type = "range"; range.min = 10; range.max = 100; range.step = 5;
+    range.setAttribute("aria-label", "Picture size");
+    const seg = document.createElement("div");
+    seg.className = "seg alignseg";
+    [["left", "Left"], ["center", "Centre"], ["right", "Right"]].forEach(([val, label]) => {
+      const l = document.createElement("label");
+      l.innerHTML = `<input type="radio" name="pa-${key}" value="${val}" form="noform"><span>${label}</span>`;
+      seg.append(l);
+    });
+    const linkWrap = document.createElement("div");
+    linkWrap.className = "piclinkwrap";
+    const linkLbl = document.createElement("label");
+    linkLbl.className = "lbl";
+    linkLbl.htmlFor = "pl-" + key;
+    linkLbl.innerHTML = 'Opens this link when clicked <span class="faint">(optional)</span>';
+    const linkIn = document.createElement("input");
+    linkIn.type = "url"; linkIn.id = "pl-" + key; linkIn.className = "piclink";
+    linkIn.placeholder = "https://forms.gle/..."; linkIn.setAttribute("form", "noform");
+    const linkErr = document.createElement("div");
+    linkErr.className = "err"; linkErr.hidden = true;
+    linkErr.textContent = "Enter a full link starting with https://";
+    linkWrap.append(linkLbl, linkIn, linkErr);
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "btn sm o"; del.textContent = "Remove";
+    del.addEventListener("click", () => {
+      body.value = body.value.replace(picRe(key, String.raw`\n?`), "");
+      body.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    controls.append(sizeLbl, range, seg, linkWrap, del);
+    card.append(frame, controls);
+
+    // a picture without a size shows at its own width, up to the email's width
+    let pct = null, align = "left", link = "";
+    const paint = () => {
+      const shown = pct ?? Math.min(100, Math.round((img.naturalWidth || EMAIL_WIDTH) / EMAIL_WIDTH * 100));
+      img.style.width = shown + "%";
+      frame.style.textAlign = align;
+      frame.classList.toggle("linked", !!link);
+      range.value = shown;
+      sizeVal.textContent = shown + "%";
+      seg.querySelectorAll("input").forEach(r => { r.checked = r.value === align; });
+    };
+    img.addEventListener("load", paint);
+    const save = () => { pct = +range.value; paint(); setPicture(key, pct, align, link); };
+    range.addEventListener("input", save);
+    seg.addEventListener("change", (e) => { align = e.target.value; save(); });
+    linkIn.addEventListener("input", () => {
+      const url = cleanLink(linkIn.value);
+      linkErr.hidden = true;
+      if (url === null) return;  // not finished yet: say so when they leave the box
+      link = url; save();
+    });
+    linkIn.addEventListener("change", () => {
+      const url = cleanLink(linkIn.value);
+      linkErr.hidden = url !== null;
+      if (url !== null) linkIn.value = url;
+    });
+    linkIn.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });  // don't submit the form
+    return {
+      card,
+      update(v) {
+        pct = v.pct; align = v.align; link = v.link;
+        if (document.activeElement !== linkIn) { linkIn.value = link; linkErr.hidden = true; }
+        paint();
+      },
+    };
+  }
+  function showPictures() {
+    const found = readPictures();
+    for (const key of [...cards.keys()]) if (!found.has(key)) cards.delete(key);
+    for (const [key, v] of found) {
+      if (!cards.has(key)) cards.set(key, makeCard(key));
+      cards.get(key).update(v);
+    }
+    // cards are kept (not rebuilt) while their picture stays, so a slider or link box being used isn't lost
+    const order = [...found.keys()].map(k => cards.get(k).card);
+    if (order.length !== pics.children.length || order.some((c, i) => pics.children[i] !== c)) pics.replaceChildren(...order);
+  }
+  body.addEventListener("input", showPictures);
+  showPictures();
 
   // ---- Write / Preview, the preview made from the text as it is now (not yet saved)
   function previewTabs(writeId, previewId, writePaneId, previewPaneId, frameId, focusEl) {
