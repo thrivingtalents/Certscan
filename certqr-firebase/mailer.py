@@ -35,11 +35,13 @@ DEFAULT_BODY = (
 PLACEHOLDERS = ("{name}", "{session}", "{client}", "{date}", "{download_link}")
 NO_REPLY_NOTE = "This is an automated email. Please don't reply to it."
 
-# in the message an admin writes: [text](https://...) is a link, {picture:<key>} is a picture they uploaded,
-# and any other web address becomes clickable. A picture can carry its size and position:
-# {picture:<key>:<width as % of the email>:<left|center|right>}
+# in the message an admin writes: {picture:<key>} is a picture they uploaded, and any web address becomes
+# clickable. A picture can carry its size, its position and a link it opens when clicked:
+# {picture:<key>:<width as % of the email>:<left|center|right>:<https://...>}
+# ([text](https://...) links are from messages written before the editor stopped offering them; they still work.)
 LINK_RE = re.compile(r"\[([^\[\]\n]+)\]\((https?://[^\s()<>]+)\)|(https?://[^\s<>\"'\[\]]+)"
-                     r"|\{picture:([0-9a-f]{12})(?::(\d{1,3}))?(?::(left|center|right))?\}")
+                     r"|\{picture:([0-9a-f]{12})(?::(\d{1,3}))?(?::(left|center|right))?"
+                     r"(?::(https?://[^\s{}<>\"']+))?\}")
 EMAIL_WIDTH = 640  # px, the width of the email's text column (wrap_html)
 PICTURE_DIR = "email-pictures"
 PICTURE_TYPES = {"jpg": ("image", "jpeg"), "png": ("image", "png"), "gif": ("image", "gif")}
@@ -56,12 +58,17 @@ def picture_file(pictures_dir, key):
     return None
 
 
+def picture_url(base_url, path):
+    """The public address of a stored email picture."""
+    return f"{base_url}/email-pictures/{path.name}"
+
+
 def body_text(body):
-    """The plain-text version of a message: links as "text (address)", pictures left out."""
+    """The plain-text version of a message: links as "text (address)", pictures left out (a linked one as its link)."""
     def sub(m):
         if m.group(1):
             return f"{m.group(1)} ({m.group(2)})"
-        return m.group(3) or ""
+        return m.group(3) or m.group(7) or ""
     text = LINK_RE.sub(sub, body)
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
 
@@ -80,20 +87,30 @@ def body_html(body, picture_src):
             out.append(f'<a href="{html.escape(url)}" style="color:#4B3BE0">{html.escape(url)}</a>{html.escape(tail)}')
         else:
             src = picture_src(m.group(4))
-            if src and m.group(5):
+            if not src:
+                continue
+            link = m.group(7)
+            if m.group(5):
                 # a set size: a share of the email's width (the width attribute is for Outlook, which ignores
                 # percentages), lined up left, centre or right
                 pct = min(100, max(10, int(m.group(5))))
-                align = m.group(6) or "left"
-                out.append(f'<div style="text-align:{align};margin:6px 0"><img src="{html.escape(src)}" alt="" '
-                           f'width="{round(EMAIL_WIDTH * pct / 100)}" style="display:inline-block;width:{pct}%;'
-                           f'max-width:100%;height:auto;border:0"></div>')
-            elif src:
-                out.append(f'<img src="{html.escape(src)}" alt="" style="display:block;max-width:100%;height:auto;'
-                           f'border:0;margin:6px 0">')
+                width = round(EMAIL_WIDTH * pct / 100)
+                if link:
+                    # the link takes the picture's share of the width, and the picture fills the link
+                    img = (f'<a href="{html.escape(link)}" target="_blank" style="display:inline-block;width:{pct}%;'
+                           f'max-width:100%"><img src="{html.escape(src)}" alt="" width="{width}" '
+                           f'style="display:block;width:100%;height:auto;border:0"></a>')
+                else:
+                    img = (f'<img src="{html.escape(src)}" alt="" width="{width}" style="display:inline-block;'
+                           f'width:{pct}%;max-width:100%;height:auto;border:0">')
+                out.append(f'<div style="text-align:{m.group(6) or "left"};margin:6px 0">{img}</div>')
+            else:
+                img = (f'<img src="{html.escape(src)}" alt="" style="display:block;max-width:100%;height:auto;'
+                       f'border:0;margin:6px 0">')
+                out.append(f'<a href="{html.escape(link)}" target="_blank">{img}</a>' if link else img)
     out.append(html.escape(body[pos:]))
     # a picture is a block of its own, so the line break after it isn't needed as well
-    joined = re.sub(r"(<img [^>]+>(?:</div>)?)\n", r"\1", "".join(out))
+    joined = re.sub(r"(<img [^>]+>(?:</a>)?(?:</div>)?)\n", r"\1", "".join(out))
     return joined.replace("\n", "<br>")
 
 
@@ -187,24 +204,13 @@ def build_message(cfg, ev, p, pdf_bytes, pictures_dir=None):
     msg["Message-ID"] = make_msgid(domain=domain)
     msg.set_content(body_text(body) + "\n--\n" + NO_REPLY_NOTE + "\n")
 
-    pictures = {}  # key -> (content id, file)
-
+    # pictures are shown from the app's web address rather than carried inside the email, so mail apps
+    # don't list them as attachments or offer to download them
     def picture_src(key):
         path = picture_file(pictures_dir, key)
-        if path is None:
-            return None
-        if key not in pictures:
-            pictures[key] = (make_msgid(idstring="pic", domain=domain), path)
-        return "cid:" + pictures[key][0][1:-1]
+        return picture_url(cfg["BASE_URL"], path) if path else None
 
     msg.add_alternative(wrap_html(body_html(body, picture_src)), subtype="html")
-    if pictures:
-        # pictures travel inside the email rather than being linked from the web, so mail apps show them straight away
-        html_part = msg.get_payload()[1]
-        for cid, path in pictures.values():
-            maintype, subtype = PICTURE_TYPES[path.suffix[1:]]
-            html_part.add_related(path.read_bytes(), maintype=maintype, subtype=subtype, cid=cid,
-                                  disposition="inline", filename=path.name)
     safe = "".join(ch if ch.isalnum() else "_" for ch in p["full_name"]).strip("_")[:60] or "Certificate"
     msg.add_attachment(pdf_bytes, maintype="application", subtype="pdf", filename=f"Certificate_{safe}.pdf")
     return msg
