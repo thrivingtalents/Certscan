@@ -20,13 +20,36 @@
     b.addEventListener("click", () => insertInto(b.dataset.target === "body" ? body : doneBox, b.dataset.insert));
   });
 
+  // ---- text links: [text](https://...), or the bare address when there's no text
+  const panel = $("linkPanel"), lnText = $("lnText"), lnUrl = $("lnUrl"), lnErr = $("lnErr");
+  let saved = [0, 0];  // where the cursor was when Link or Picture was clicked
+  $("addLink").addEventListener("click", () => {
+    saved = [body.selectionStart, body.selectionEnd];
+    lnText.value = body.value.slice(saved[0], saved[1]).trim();  // selected words become the link text
+    lnUrl.value = ""; lnErr.hidden = true; panel.hidden = false;
+    (lnText.value ? lnUrl : lnText).focus();
+  });
+  $("lnCancel").addEventListener("click", () => { panel.hidden = true; body.focus(); });
+  function insertLink() {
+    const url = cleanLink(lnUrl.value);
+    if (!url) { lnErr.hidden = false; lnUrl.focus(); return; }
+    const text = lnText.value.replace(/[\[\]\n]/g, " ").trim();
+    body.selectionStart = saved[0]; body.selectionEnd = saved[1];
+    insertInto(body, text ? `[${text}](${url})` : url);
+    panel.hidden = true;
+  }
+  $("lnInsert").addEventListener("click", insertLink);
+  [lnText, lnUrl].forEach(el => el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); insertLink(); }   // don't submit the whole form
+    if (e.key === "Escape") { panel.hidden = true; body.focus(); }
+  }));
+
   // ---- pictures: {picture:KEY:<width %>:<left|center|right>:<link opened on click>}, size and later parts optional
   const picFile = $("picFile"), picStatus = $("picStatus"), pics = $("mailPics");
   const TAIL = String.raw`(?::(\d{1,3}))?(?::(left|center|right))?(?::(https?:\/\/[^\s{}<>"']+))?\}`;
   const PIC_RE = new RegExp(String.raw`\{picture:([0-9a-f]{12})` + TAIL, "g");
   const picRe = (key, after = "") => new RegExp(String.raw`\{picture:${key}` + TAIL + after, "g");
   const EMAIL_WIDTH = 640;
-  let saved = [0, 0];
   $("addPic").addEventListener("click", () => { saved = [body.selectionStart, body.selectionEnd]; picFile.click(); });
   picFile.addEventListener("change", async () => {
     const file = picFile.files[0];
